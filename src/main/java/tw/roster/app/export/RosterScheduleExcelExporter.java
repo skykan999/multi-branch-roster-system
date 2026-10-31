@@ -39,7 +39,6 @@ public class RosterScheduleExcelExporter {
             CellStyle header = style(workbook, IndexedColors.DARK_GREEN, true, IndexedColors.WHITE);
             CellStyle weekday = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.BLACK);
             CellStyle weekendHeader = style(workbook, IndexedColors.LIGHT_YELLOW, true, IndexedColors.BLACK);
-            CellStyle label = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.BLACK);
             CellStyle body = style(workbook, null, false, IndexedColors.BLACK);
             CellStyle weekendBody = style(workbook, IndexedColors.LIGHT_YELLOW, false, IndexedColors.BLACK);
             CellStyle rest = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.DARK_RED);
@@ -50,7 +49,7 @@ public class RosterScheduleExcelExporter {
             List<LocalDate> dates = from.datesUntil(to.plusDays(1)).toList();
             for (String role : ROLES) {
                 createRoleSheet(workbook, role, dates, schedule.employees(), availabilityByDate, assignments,
-                        header, weekday, weekendHeader, label, body, weekendBody, rest, priorityName);
+                        header, weekday, weekendHeader, body, weekendBody, rest, priorityName);
             }
             createShortageSheet(workbook, schedule);
             workbook.write(output);
@@ -65,17 +64,17 @@ public class RosterScheduleExcelExporter {
                                  Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> availability,
                                  Map<AssignmentKey, RosterScheduleDtos.Entry> assignments,
                                  CellStyle header, CellStyle weekday, CellStyle weekendHeader,
-                                 CellStyle label, CellStyle body, CellStyle weekendBody,
+                                 CellStyle body, CellStyle weekendBody,
                                  CellStyle rest, CellStyle priorityName) {
         Sheet sheet = workbook.createSheet(role);
         List<RosterScheduleDtos.Employee> staff = employees.stream()
                 .filter(employee -> role.equals(employee.jobRole()))
                 .sorted((left, right) -> left.name().compareToIgnoreCase(right.name())).toList();
         int earlyEnd = writeShiftSection(sheet, 0, "早班", "EARLY", role, dates, staff,
-                availability, assignments, header, weekday, weekendHeader, label, body, weekendBody, rest,
+                availability, assignments, header, weekday, weekendHeader, body, weekendBody, rest,
                 priorityName);
         writeShiftSection(sheet, earlyEnd + 1, "晚班", "EVENING", role, dates, staff,
-                availability, assignments, header, weekday, weekendHeader, label, body, weekendBody, rest,
+                availability, assignments, header, weekday, weekendHeader, body, weekendBody, rest,
                 priorityName);
 
         sheet.setColumnWidth(0, 10 * 256);
@@ -94,16 +93,15 @@ public class RosterScheduleExcelExporter {
                                   Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> availability,
                                   Map<AssignmentKey, RosterScheduleDtos.Entry> assignments,
                                   CellStyle header, CellStyle weekday, CellStyle weekendHeader,
-                                  CellStyle label, CellStyle body, CellStyle weekendBody,
+                                  CellStyle body, CellStyle weekendBody,
                                   CellStyle rest, CellStyle priorityName) {
         int staffCount = Math.max(1, staff.size());
-        int lastRow = startRow + 2 + staffCount;
+        int firstStaffRow = startRow + 2;
+        int lastRow = firstStaffRow + staffCount - 1;
         sheet.addMergedRegion(new CellRangeAddress(startRow, lastRow, 0, 0));
         Row dateRow = sheet.createRow(startRow);
         Row weekdayRow = sheet.createRow(startRow + 1);
-        Row hoursRow = sheet.createRow(startRow + 2);
         set(dateRow, 0, sectionLabel, header);
-        set(hoursRow, 0, "營業時段", label);
 
         for (int i = 0; i < dates.size(); i++) {
             LocalDate date = dates.get(i);
@@ -112,18 +110,17 @@ public class RosterScheduleExcelExporter {
             set(dateRow, column, date.format(DATE), weekend ? weekendHeader : header);
             set(weekdayRow, column, String.valueOf(WEEKDAYS.charAt(date.getDayOfWeek().getValue() - 1)),
                     weekend ? weekendHeader : weekday);
-            set(hoursRow, column, businessHours(date, shift), weekend ? weekendBody : body);
         }
 
         if (staff.isEmpty()) {
-            Row empty = sheet.createRow(startRow + 3);
+            Row empty = sheet.createRow(firstStaffRow);
             set(empty, 1, "此職務尚無員工資料", body);
             return lastRow;
         }
 
         for (int i = 0; i < staff.size(); i++) {
             RosterScheduleDtos.Employee employee = staff.get(i);
-            Row row = sheet.createRow(startRow + 3 + i);
+            Row row = sheet.createRow(firstStaffRow + i);
             set(row, 1, employee.name() + (employee.priority() ? " ★" : ""),
                     employee.priority() ? priorityName : body);
             StaffKey staffKey = new StaffKey(employee.name(), role);
@@ -199,11 +196,6 @@ public class RosterScheduleExcelExporter {
         if (day == null) return false;
         if (day.status() == AvailabilityStatus.UNAVAILABLE) return true;
         return shift.equals("EARLY") ? day.earlyUnavailable() : day.eveningUnavailable();
-    }
-
-    private String businessHours(LocalDate date, String shift) {
-        if (shift.equals("EARLY")) return isWeekend(date) ? "11-16" : "11-15";
-        return isWeekend(date) ? "16-00" : "17-00";
     }
 
     private boolean isWeekend(LocalDate date) {

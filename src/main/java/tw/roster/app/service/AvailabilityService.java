@@ -32,7 +32,7 @@ public class AvailabilityService {
             }
             if (input.status() == AvailabilityStatus.AVAILABLE
                     && (input.slots() == null || input.slots().isEmpty())
-                    && !(input.earlyUnavailable() && input.eveningUnavailable())) {
+                    && !input.earlyUnavailable() && !input.eveningUnavailable()) {
                 throw new IllegalArgumentException("可上班日期至少需要填一段時間");
             }
             if (input.status() == AvailabilityStatus.UNAVAILABLE

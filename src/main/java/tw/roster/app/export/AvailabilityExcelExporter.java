@@ -59,15 +59,14 @@ public class AvailabilityExcelExporter {
         CellStyle header = style(workbook, IndexedColors.DARK_GREEN, true, IndexedColors.WHITE);
         CellStyle weekdayHeader = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.BLACK);
         CellStyle weekendHeader = style(workbook, IndexedColors.LIGHT_YELLOW, true, IndexedColors.BLACK);
-        CellStyle labelStyle = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.BLACK);
         CellStyle shiftStyle = style(workbook, IndexedColors.DARK_GREEN, true, IndexedColors.WHITE);
         CellStyle body = style(workbook, null, false, IndexedColors.BLACK);
         CellStyle weekendBody = style(workbook, IndexedColors.LIGHT_YELLOW, false, IndexedColors.BLACK);
 
         int row = writeShiftSection(sheet, 0, "早班", "EARLY", dates, staff, byDate,
-                header, weekdayHeader, weekendHeader, labelStyle, shiftStyle, body, weekendBody);
+                header, weekdayHeader, weekendHeader, shiftStyle, body, weekendBody);
         writeShiftSection(sheet, row + 1, "晚班", "EVENING", dates, staff, byDate,
-                header, weekdayHeader, weekendHeader, labelStyle, shiftStyle, body, weekendBody);
+                header, weekdayHeader, weekendHeader, shiftStyle, body, weekendBody);
 
         sheet.setColumnWidth(0, 9 * 256);
         sheet.setColumnWidth(1, 17 * 256);
@@ -91,8 +90,8 @@ public class AvailabilityExcelExporter {
                                   List<LocalDate> dates, List<StaffKey> staff,
                                   Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> byDate,
                                   CellStyle dateHeader, CellStyle weekdayHeader, CellStyle weekendHeader,
-                                  CellStyle labelStyle, CellStyle shiftStyle, CellStyle body, CellStyle weekendBody) {
-        int firstStaffRow = startRow + 3;
+                                  CellStyle shiftStyle, CellStyle body, CellStyle weekendBody) {
+        int firstStaffRow = startRow + 2;
         int staffRows = Math.max(staff.size(), 1);
         int lastRow = firstStaffRow + staffRows - 1;
         sheet.addMergedRegion(new CellRangeAddress(startRow, lastRow, 0, 0));
@@ -101,14 +100,11 @@ public class AvailabilityExcelExporter {
 
         Row dateRow = sheet.createRow(startRow);
         Row weekdayRow = sheet.createRow(startRow + 1);
-        Row hoursRow = sheet.createRow(startRow + 2);
         setCell(dateRow, 0, shiftLabel, shiftStyle);
         setCell(dateRow, 1, "員工", dateHeader);
         setCell(dateRow, 2, "職務", dateHeader);
         setCell(weekdayRow, 1, "", dateHeader);
         setCell(weekdayRow, 2, "", dateHeader);
-        setCell(hoursRow, 1, "營業時段", labelStyle);
-        setCell(hoursRow, 2, "", labelStyle);
 
         for (int i = 0; i < dates.size(); i++) {
             LocalDate date = dates.get(i);
@@ -117,7 +113,6 @@ public class AvailabilityExcelExporter {
             setCell(dateRow, column, date.format(DATE_LABEL), weekend ? weekendHeader : dateHeader);
             setCell(weekdayRow, column, "" + WEEKDAYS.charAt(date.getDayOfWeek().getValue() - 1),
                     weekend ? weekendHeader : weekdayHeader);
-            setCell(hoursRow, column, businessHours(date, shift), weekend ? weekendBody : body);
         }
 
         for (int i = 0; i < staffRows; i++) {
@@ -214,14 +209,6 @@ public class AvailabilityExcelExporter {
             case "內場" -> 1;
             case "打烊" -> 2;
             default -> 3;
-        };
-    }
-
-    private String businessHours(LocalDate date, String shift) {
-        return switch (shift) {
-            case "EARLY" -> isWeekend(date) ? "11-17" : "11-15";
-            case "EVENING" -> "17-00";
-            default -> "";
         };
     }
 
