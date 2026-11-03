@@ -22,7 +22,7 @@ public final class AvailabilityDtos {
 
     public record DayInput(
             @NotNull LocalDate date,
-            @NotBlank @Pattern(regexp = "外場|內場|打烊") String jobRole,
+            @NotBlank @Pattern(regexp = "外場|內場|內外場|打烊") String jobRole,
             @NotNull AvailabilityStatus status,
             @NotNull List<@Valid SlotInput> slots,
             boolean earlyUnavailable,

@@ -207,8 +207,9 @@ public class AvailabilityExcelExporter {
         return switch (role) {
             case "外場" -> 0;
             case "內場" -> 1;
-            case "打烊" -> 2;
-            default -> 3;
+            case "內外場" -> 2;
+            case "打烊" -> 3;
+            default -> 4;
         };
     }
 

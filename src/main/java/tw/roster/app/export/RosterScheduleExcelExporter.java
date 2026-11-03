@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Component
 public class RosterScheduleExcelExporter {
@@ -44,7 +45,7 @@ public class RosterScheduleExcelExporter {
             CellStyle rest = style(workbook, IndexedColors.GREY_25_PERCENT, true, IndexedColors.DARK_RED);
             CellStyle priorityName = style(workbook, IndexedColors.LIGHT_GREEN, true, IndexedColors.DARK_GREEN);
 
-            Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> availabilityByDate = indexAvailability(availability);
+            Map<LocalDate, Map<String, AvailabilityDtos.DayResponse>> availabilityByDate = indexAvailability(availability);
             Map<AssignmentKey, RosterScheduleDtos.Entry> assignments = indexAssignments(schedule.entries());
             List<LocalDate> dates = from.datesUntil(to.plusDays(1)).toList();
             for (String role : ROLES) {
@@ -61,15 +62,17 @@ public class RosterScheduleExcelExporter {
 
     private void createRoleSheet(XSSFWorkbook workbook, String role, List<LocalDate> dates,
                                  List<RosterScheduleDtos.Employee> employees,
-                                 Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> availability,
+                                 Map<LocalDate, Map<String, AvailabilityDtos.DayResponse>> availability,
                                  Map<AssignmentKey, RosterScheduleDtos.Entry> assignments,
                                  CellStyle header, CellStyle weekday, CellStyle weekendHeader,
                                  CellStyle body, CellStyle weekendBody,
                                  CellStyle rest, CellStyle priorityName) {
         Sheet sheet = workbook.createSheet(role);
-        List<RosterScheduleDtos.Employee> staff = employees.stream()
-                .filter(employee -> role.equals(employee.jobRole()))
-                .sorted((left, right) -> left.name().compareToIgnoreCase(right.name())).toList();
+        Map<String, RosterScheduleDtos.Employee> staffByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        employees.stream()
+                .filter(employee -> role.equals(employee.jobRole()) || "內外場".equals(employee.jobRole()))
+                .forEach(employee -> staffByName.putIfAbsent(employee.name(), employee));
+        List<RosterScheduleDtos.Employee> staff = List.copyOf(staffByName.values());
         int earlyEnd = writeShiftSection(sheet, 0, "早班", "EARLY", role, dates, staff,
                 availability, assignments, header, weekday, weekendHeader, body, weekendBody, rest,
                 priorityName);
@@ -90,7 +93,7 @@ public class RosterScheduleExcelExporter {
     private int writeShiftSection(Sheet sheet, int startRow, String sectionLabel, String shift,
                                   String role, List<LocalDate> dates,
                                   List<RosterScheduleDtos.Employee> staff,
-                                  Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> availability,
+                                  Map<LocalDate, Map<String, AvailabilityDtos.DayResponse>> availability,
                                   Map<AssignmentKey, RosterScheduleDtos.Entry> assignments,
                                   CellStyle header, CellStyle weekday, CellStyle weekendHeader,
                                   CellStyle body, CellStyle weekendBody,
@@ -123,11 +126,10 @@ public class RosterScheduleExcelExporter {
             Row row = sheet.createRow(firstStaffRow + i);
             set(row, 1, employee.name() + (employee.priority() ? " ★" : ""),
                     employee.priority() ? priorityName : body);
-            StaffKey staffKey = new StaffKey(employee.name(), role);
             for (int j = 0; j < dates.size(); j++) {
                 LocalDate date = dates.get(j);
                 boolean weekend = isWeekend(date);
-                AvailabilityDtos.DayResponse day = availability.getOrDefault(date, Map.of()).get(staffKey);
+                AvailabilityDtos.DayResponse day = availability.getOrDefault(date, Map.of()).get(employee.name());
                 RosterScheduleDtos.Entry entry = assignments.get(new AssignmentKey(date, role, employee.name(), shift));
                 String value;
                 CellStyle cellStyle = weekend ? weekendBody : body;
@@ -170,12 +172,12 @@ public class RosterScheduleExcelExporter {
         if (rowIndex > 1) sheet.setAutoFilter(new CellRangeAddress(0, rowIndex - 1, 0, headers.length - 1));
     }
 
-    private Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> indexAvailability(
+    private Map<LocalDate, Map<String, AvailabilityDtos.DayResponse>> indexAvailability(
             List<AvailabilityDtos.DayResponse> availability) {
-        Map<LocalDate, Map<StaffKey, AvailabilityDtos.DayResponse>> result = new HashMap<>();
+        Map<LocalDate, Map<String, AvailabilityDtos.DayResponse>> result = new HashMap<>();
         for (AvailabilityDtos.DayResponse day : availability) {
             result.computeIfAbsent(day.date(), ignored -> new HashMap<>())
-                    .put(new StaffKey(day.employeeName(), day.jobRole()), day);
+                    .put(day.employeeName(), day);
         }
         return result;
     }
@@ -235,8 +237,6 @@ public class RosterScheduleExcelExporter {
         cell.setCellValue(value);
         if (style != null) cell.setCellStyle(style);
     }
-
-    private record StaffKey(String name, String role) { }
 
     private record AssignmentKey(LocalDate date, String role, String name, String shift) { }
 }

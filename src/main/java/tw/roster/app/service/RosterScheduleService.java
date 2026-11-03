@@ -11,7 +11,6 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,20 +43,24 @@ public class RosterScheduleService {
         for (LocalDate date : from.datesUntil(to.plusDays(1)).toList()) {
             boolean weekend = date.getDayOfWeek() == DayOfWeek.SATURDAY
                     || date.getDayOfWeek() == DayOfWeek.SUNDAY;
-            List<SlotRequirement> requirements = requirementsFor(weekend);
-            Set<String> usedToday = new HashSet<>();
             Map<String, AvailabilityDtos.DayResponse> candidates = byDate.getOrDefault(date, Map.of());
+            List<SlotRequirement> requirements = new ArrayList<>(requirementsFor(weekend));
+            requirements.sort(Comparator.comparingLong(
+                    (SlotRequirement requirement) -> exactCandidateCount(candidates, requirement)));
+            Map<String, List<ScheduledShift>> assignedToday = new HashMap<>();
 
             for (SlotRequirement requirement : requirements) {
                 AvailabilityDtos.DayResponse selected = candidates.values().stream()
-                        .filter(day -> day.jobRole().equals(requirement.jobRole()))
+                        .filter(day -> day.jobRole().equals(requirement.jobRole())
+                                || day.jobRole().equals("內外場"))
                         .filter(day -> day.status() == AvailabilityStatus.AVAILABLE)
-                        .filter(day -> !usedToday.contains(day.employeeName()))
                         .filter(day -> shiftIsAvailable(day, requirement.shift()))
                         .filter(day -> requirement.options().stream()
-                                .anyMatch(option -> covers(day, option)))
+                                .anyMatch(option -> canAssign(day, requirement.shift(), requirement.jobRole(),
+                                        option, assignedToday)))
                         .sorted(Comparator
                                 .comparing((AvailabilityDtos.DayResponse day) -> !priorities.contains(day.employeeName()))
+                                .thenComparing(day -> day.jobRole().equals(requirement.jobRole()) ? 0 : 1)
                                 .thenComparingInt(day -> assignedCounts.getOrDefault(day.employeeName(), 0))
                                 .thenComparing(AvailabilityDtos.DayResponse::employeeName,
                                         String.CASE_INSENSITIVE_ORDER))
@@ -72,8 +75,11 @@ public class RosterScheduleService {
                 }
 
                 ShiftOption selectedOption = requirement.options().stream()
-                        .filter(option -> covers(selected, option)).findFirst().orElseThrow();
-                usedToday.add(selected.employeeName());
+                        .filter(option -> canAssign(selected, requirement.shift(), requirement.jobRole(),
+                                option, assignedToday))
+                        .findFirst().orElseThrow();
+                assignedToday.computeIfAbsent(selected.employeeName(), ignored -> new ArrayList<>())
+                        .add(new ScheduledShift(requirement.shift(), requirement.jobRole(), selectedOption));
                 assignedCounts.merge(selected.employeeName(), 1, Integer::sum);
                 entries.add(new RosterScheduleDtos.Entry(date, requirement.shiftLabel(),
                         requirement.jobRole(), selectedOption.start(), selectedOption.end(),
@@ -163,12 +169,46 @@ public class RosterScheduleService {
         return false;
     }
 
+    private boolean canAssign(AvailabilityDtos.DayResponse day, String shift, String jobRole, ShiftOption option,
+                              Map<String, List<ScheduledShift>> assignedToday) {
+        if (!covers(day, option)) return false;
+        return assignedToday.getOrDefault(day.employeeName(), List.of()).stream()
+                .allMatch(assigned -> (!assigned.shift().equals(shift) || assigned.jobRole().equals(jobRole))
+                        && !overlaps(assigned.option(), option));
+    }
+
+    private long exactCandidateCount(Map<String, AvailabilityDtos.DayResponse> candidates,
+                                     SlotRequirement requirement) {
+        return candidates.values().stream()
+                .filter(day -> day.jobRole().equals(requirement.jobRole()))
+                .filter(day -> day.status() == AvailabilityStatus.AVAILABLE)
+                .filter(day -> shiftIsAvailable(day, requirement.shift()))
+                .filter(day -> requirement.options().stream().anyMatch(option -> covers(day, option)))
+                .count();
+    }
+
+    private boolean overlaps(ShiftOption first, ShiftOption second) {
+        int firstStart = toMinutes(first.start());
+        int firstEnd = normalizedEnd(first);
+        int secondStart = toMinutes(second.start());
+        int secondEnd = normalizedEnd(second);
+        return firstStart < secondEnd && secondStart < firstEnd;
+    }
+
+    private int normalizedEnd(ShiftOption option) {
+        int end = toMinutes(option.end());
+        if (end == 0) return 24 * 60;
+        return end < toMinutes(option.start()) ? end + 24 * 60 : end;
+    }
+
     private int toMinutes(String time) {
         LocalTime parsed = LocalTime.parse(time);
         return parsed.getHour() * 60 + parsed.getMinute();
     }
 
     private record ShiftOption(String start, String end) { }
+
+    private record ScheduledShift(String shift, String jobRole, ShiftOption option) { }
 
     private record SlotRequirement(String shiftLabel, String shift, String jobRole,
                                    List<ShiftOption> options, boolean required) { }
