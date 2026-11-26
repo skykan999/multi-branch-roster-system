@@ -26,6 +26,9 @@ public class AvailabilityDay {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "branch_id", nullable = false)
+    private Long branchId = 1L;
+
     @Column(name = "employee_name", nullable = false, length = 100)
     private String employeeName;
 
@@ -58,6 +61,13 @@ public class AvailabilityDay {
     public AvailabilityDay(String employeeName, String jobRole, LocalDate workDate,
                            AvailabilityStatus status, boolean earlyUnavailable,
                            boolean eveningUnavailable, LocalDateTime updatedAt) {
+        this(1L, employeeName, jobRole, workDate, status, earlyUnavailable, eveningUnavailable, updatedAt);
+    }
+
+    public AvailabilityDay(Long branchId, String employeeName, String jobRole, LocalDate workDate,
+                           AvailabilityStatus status, boolean earlyUnavailable,
+                           boolean eveningUnavailable, LocalDateTime updatedAt) {
+        this.branchId = branchId == null ? 1L : branchId;
         this.employeeName = employeeName;
         this.jobRole = jobRole;
         this.workDate = workDate;
@@ -66,6 +76,12 @@ public class AvailabilityDay {
         this.eveningUnavailable = eveningUnavailable;
         this.updatedAt = updatedAt;
     }
+
+    public void setBranchId(Long branchId) {
+        if (branchId != null) this.branchId = branchId;
+    }
+
+    public Long getBranchId() { return branchId; }
 
     public void update(String jobRole, AvailabilityStatus status, boolean earlyUnavailable,
                        boolean eveningUnavailable, LocalDateTime updatedAt) {

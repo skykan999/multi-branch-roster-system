@@ -12,5 +12,11 @@ public final class RosterScheduleDtos {
     public record Employee(String name, String jobRole, boolean priority) { }
 
     public record Entry(LocalDate date, String shift, String jobRole, String start, String end,
-                        String employeeName, boolean priority, boolean required, boolean assigned) { }
+                        String employeeName, boolean priority, boolean required, boolean assigned,
+                        String supportBranch) {
+        public Entry(LocalDate date, String shift, String jobRole, String start, String end,
+                     String employeeName, boolean priority, boolean required, boolean assigned) {
+            this(date, shift, jobRole, start, end, employeeName, priority, required, assigned, null);
+        }
+    }
 }

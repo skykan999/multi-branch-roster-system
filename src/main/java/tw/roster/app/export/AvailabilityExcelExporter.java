@@ -124,7 +124,7 @@ public class AvailabilityExcelExporter {
                 for (int j = 0; j < dates.size(); j++) {
                     LocalDate date = dates.get(j);
                     AvailabilityDtos.DayResponse record = byDate.getOrDefault(date, Map.of()).get(person);
-                    String value = record == null ? ""
+                    String value = record == null ? "休"
                             : record.status() == AvailabilityStatus.UNAVAILABLE
                             ? "休" : availabilityInShift(record, date, shift);
                     if (record != null && record.status() == AvailabilityStatus.AVAILABLE

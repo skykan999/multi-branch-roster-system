@@ -3,46 +3,423 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>經理排班資料管理</title>
-  <style>
-    :root{--ink:#1e3029;--muted:#697a72;--line:#dfe8e3;--green:#176b50;--bg:#f3f7f4;--red:#a33}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI","Noto Sans TC",sans-serif}.wrap{max-width:1100px;margin:32px auto;padding:0 18px}.head,.card{background:white;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 12px 34px #28483b0d}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:16px}.eyebrow{font-size:12px;color:var(--green);font-weight:800;letter-spacing:.12em}h1{margin:4px 0;font-size:26px}.sub,.hint{color:var(--muted)}.sub{margin:0}.form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.field label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:5px}.field input{height:40px;border:1px solid #d6e0da;border-radius:8px;padding:0 9px;font:inherit;color:var(--ink)}button{height:40px;padding:0 15px;border:0;border-radius:9px;background:var(--green);color:white;font:inherit;font-weight:700;cursor:pointer}.secondary{background:white;color:var(--ink);border:1px solid var(--line)}.hint{font-size:13px;margin-left:auto}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.count{font-weight:700}.error{color:var(--red);margin:10px 0}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:700px}th{text-align:left;background:#f4f8f5;color:#53655d;font-size:12px}th,td{padding:11px 12px;border-bottom:1px solid #edf1ef}.pill{display:inline-block;border-radius:99px;padding:3px 9px;background:#e8f3ed;color:var(--green);font-size:12px;font-weight:700}.pill.off{background:#fff0e8;color:#a95020}.empty{text-align:center;color:var(--muted);padding:28px}.back{color:var(--green);font-size:13px} @media(max-width:600px){.wrap{margin:16px auto}.head,.card{padding:16px}.head{display:block}.hint{margin-left:0;width:100%}.field{flex:1}.field input{width:100%}}
-    html,body{width:100%;max-width:100%;overflow-x:hidden}.wrap{width:100%;max-width:1100px}.head,.card,.form,.form>*{min-width:0;max-width:100%}.field{flex:1 1 135px;min-width:0}.field input{width:100%;min-width:0}.hint,.error{overflow-wrap:anywhere}.table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
-    @media(max-width:360px){.head,.card{padding:12px}.form{display:grid;grid-template-columns:minmax(0,1fr)}.form>*{width:100%}}
-    @media(max-width:600px){.table-wrap{overflow:visible}.table-wrap table{min-width:0}.table-wrap thead{display:none}.table-wrap tbody tr:not(.empty-row){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:5px}.table-wrap tbody td{display:block;min-width:0;padding:8px;border:0;overflow-wrap:anywhere}.table-wrap tbody td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:700;margin-bottom:3px}.table-wrap tbody td:nth-child(6){grid-column:1/-1}.table-wrap tbody tr.empty-row{display:block}.table-wrap tbody tr.empty-row td{display:block;text-align:center}.table-wrap tbody tr.empty-row td::before{content:none}}
-    @media(max-width:600px){#periodForm{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}#periodForm .field{width:100%;min-width:0}#periodForm .field input{display:block;width:100%;min-width:0;max-width:100%;font-size:16px}#periodForm>button{width:100%}#periodForm .hint{width:100%;margin:0}}
-    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{min-width:320px;overflow-x:clip}.wrap{width:100%;padding-inline:clamp(8px,3vw,18px)}.head,.card{padding:clamp(12px,3.8vw,22px);border-radius:clamp(12px,3vw,16px)}h1{font-size:clamp(22px,5.5vw,26px)}.form{gap:clamp(8px,2vw,12px)}.field{flex:1 1 210px;min-width:0}.field input{width:100%;min-width:0;font-size:16px}button{min-height:42px}.hint{max-width:100%}.table-wrap{width:100%;min-width:0}
-    @media(max-width:600px){.wrap{padding-inline:10px}.head,.card{padding:clamp(12px,4vw,16px)}#periodForm{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}#periodForm .field,#periodForm>button,#periodForm .hint{width:100%;min-width:0}#periodForm .field input{width:100%;max-width:100%;min-width:0;font-size:16px}.toolbar{gap:8px}.table-wrap{overflow:visible}}
-    @media(max-width:360px){.head,.card{padding:12px}.wrap{padding-inline:8px}}
-    /* Keep date fields and actions in separate grid tracks so Safari cannot
-       let intrinsic date-input sizing push controls over one another. */
-    #periodForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:end;gap:12px}
-    #periodForm .field{width:auto;min-width:0}
-    #periodForm .field input{display:block;width:100%;min-width:0;max-width:100%}
-    #periodForm .hint{grid-column:1/-1;margin:0;min-width:0}
-    @media(max-width:850px){#periodForm{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}#periodForm>button{width:100%}#periodForm .hint{grid-column:1/-1}}
-    @media(max-width:600px){#periodForm{grid-template-columns:minmax(0,1fr);gap:10px}#periodForm .hint{grid-column:auto}}
-    @media(max-width:600px){.schedule-table,.schedule-table tbody{display:block}.schedule-table thead{display:none}.schedule-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:9px;margin:0 0 8px;padding:5px}.schedule-table tbody td{display:block;min-width:0;padding:7px;border:0;overflow-wrap:anywhere}.schedule-table tbody td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:700;margin-bottom:2px}.schedule-table tbody td:nth-child(5){grid-column:1/-1}}
-    .staff-tools{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fbfdfb}.staff-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}.staff-option{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font-weight:650}.staff-option input{width:18px;height:18px;accent-color:var(--green);flex:0 0 auto}.staff-help{margin:8px 0 0;color:var(--muted);font-size:13px}.staff-status{margin-top:8px;color:var(--green);font-size:13px}.schedule-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.schedule-summary{margin:14px 0;font-weight:750}.schedule-summary .missing-count{color:var(--red)}.schedule-table{width:100%;border-collapse:collapse}.schedule-table th,.schedule-table td{padding:9px 10px;border-bottom:1px solid #edf1ef;text-align:left}.schedule-table th{background:#f4f8f5;color:#53655d}.schedule-table .unfilled{background:#fff5f1;color:#9b4538}.schedule-table .optional{color:var(--muted)}
-  </style>
+  <link rel="stylesheet" href="/css/manager.css">
 </head>
 <body>
+  <nav class="topbar" aria-label="主導覽">
+    <div class="topbar-inner">
+      <a class="brand" href="/manager.html">
+        <span class="brand-mark">R</span>
+        <span>排班管理控制台</span>
+        <span class="brand-ver">0.0.2</span>
+      </a>
+      <div class="nav-pills">
+        <a href="/">員工填報</a>
+        <a href="/manager.html" class="active">經理管理</a>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="branchSelect" hidden aria-label="切換分店" style="height:34px;border:1px solid var(--line-strong);border-radius:9px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:13px;font-weight:750"></select>
+        <span id="branchBadge" class="section-badge" hidden></span>
+        <button type="button" id="managerPwdBtn" class="secondary" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">改密碼</button>
+        <button type="button" id="managerLogoutBtn" class="secondary" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">登出</button>
+      </div>
+    </div>
+  </nav>
+
   <main class="wrap">
-    <header class="head"><div><div class="eyebrow">MANAGER</div><h1>排班需求管理</h1><p class="sub">查詢半月區間的回報，並下載 Excel 活頁簿。</p></div><a class="back" href="/">員工填報頁</a></header>
-    <section class="card">
-      <form id="periodForm" class="form"><div class="field"><label for="from">開始日期</label><input id="from" type="date" required></div><div class="field"><label for="to">結束日期</label><input id="to" type="date" required></div><button type="submit" class="secondary">查詢資料</button><button type="button" id="export">下載 Excel（.xlsx）</button><span class="hint">依日期、員工排序；一天多段時段會合併顯示。</span></form>
-      <div class="staff-tools"><button type="button" id="listEmployees" class="secondary">列出員工</button><p class="staff-help">勾選整位員工為優先排班；此標記會保留，直到經理取消。系統會先安排優先員工，依填報時段與職務產生排班草案。</p><div id="employeeList" class="staff-list"></div><div id="priorityStatus" class="staff-status" role="status"></div><div class="schedule-actions"><button type="button" id="generateSchedule">自動產生班表</button><button type="button" id="downloadSchedule" class="secondary" hidden>下載排班草案（.xlsx）</button></div><div id="scheduleSummary" class="schedule-summary" aria-live="polite"></div><div id="scheduleTable"></div></div>
+    <header class="head">
+      <div>
+        <div class="eyebrow">MANAGER WORKSPACE</div>
+        <h1>排班需求與班位管理</h1>
+        <p class="sub">分頁管理排班作業、原始回報、班位規則與員工帳號，畫面更清爽專注。</p>
+      </div>
+      <a class="back" href="/">← 員工填報頁</a>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="管理功能分頁">
+      <button type="button" id="tabHq" class="tab-btn" role="tab" aria-selected="false" hidden>總部總覽</button>
+      <button type="button" id="tabSchedule" class="tab-btn active" role="tab" aria-selected="true">排班作業</button>
+      <button type="button" id="tabAttendance" class="tab-btn" role="tab" aria-selected="false" hidden>打卡與會計對帳</button>
+      <button type="button" id="tabReports" class="tab-btn" role="tab" aria-selected="false">原始回報</button>
+      <button type="button" id="tabRules" class="tab-btn" role="tab" aria-selected="false">班位與截止設定</button>
+      <button type="button" id="tabAccounts" class="tab-btn" role="tab" aria-selected="false">員工帳號與邀請</button>
+    </nav>
+
+    <section id="periodCard" class="card">
+      <div class="section-head">
+        <h2>查詢區間 <span class="section-badge">共用區間</span></h2>
+        <div class="seg-group" aria-label="快速切換半月">
+          <button type="button" id="periodPrevHalf" class="seg-btn">上期半月</button>
+          <button type="button" id="periodCurrHalf" class="seg-btn">本期半月</button>
+          <button type="button" id="periodNextHalf" class="seg-btn active">下期半月</button>
+        </div>
+      </div>
+      <form id="periodForm" class="form">
+        <div class="field"><label for="from">開始日期</label><input id="from" type="date" required></div>
+        <div class="field"><label for="to">結束日期</label><input id="to" type="date" required></div>
+        <button type="submit">查詢資料</button>
+        <span class="hint">依職務、員工排列；單次查詢最多 62 天。</span>
+      </form>
       <div id="error" class="error" role="alert"></div>
-      <div class="toolbar"><span id="count" class="count">請選擇日期區間</span></div>
-      <div class="table-wrap"><table><thead><tr><th>日期</th><th>星期</th><th>員工</th><th>職務</th><th>狀態</th><th>可上班時段</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">選擇日期區間後載入資料</td></tr></tbody></table></div>
     </section>
+
+    <div id="paneHq" class="tab-pane" hidden>
+      <section class="card">
+        <div class="section-head">
+          <h2>總部 7 店營運總覽 <span class="section-badge">跨店監控</span></h2>
+          <button type="button" id="refreshHqBtn" class="secondary" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">重新整理</button>
+        </div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead><tr><th>分店</th><th>填報進度</th><th>未填人數</th><th>班表狀態</th><th>必要缺額</th><th>待審請假/換班</th><th>操作</th></tr></thead>
+            <tbody id="hqOverviewBody"><tr><td colspan="7" class="empty">載入各分店狀態中…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="paneSchedule" class="tab-pane">
+      <section class="kpi-grid" aria-label="排班概況">
+        <div class="kpi"><div class="kpi-label">查詢區間回報筆數</div><div id="kpiRecords" class="kpi-value">—</div></div>
+        <div class="kpi"><div class="kpi-label">必要班位總數</div><div id="kpiRequired" class="kpi-value">—</div></div>
+        <div class="kpi"><div class="kpi-label">已安排必要班位</div><div id="kpiAssigned" class="kpi-value good">—</div></div>
+        <div class="kpi"><div class="kpi-label">目前人力缺額</div><div id="kpiMissing" class="kpi-value warn">—</div></div>
+      </section>
+
+      <section class="card" id="missingReportersCard" hidden>
+        <div class="section-head">
+          <h2>尚未填報人員 <span id="missingCountBadge" class="badge-warn">0 人</span></h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="copyMissingBtn" class="secondary" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">📋 複製 LINE 催填訊息</button>
+            <button type="button" id="pushMissingLineBtn" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">📨 推播催填到 LINE</button>
+          </div>
+        </div>
+        <div id="missingReportersList" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        <div id="missingCopyStatus" class="rules-status" role="status" style="margin-top:8px"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>優先員工與自動排班 <span class="section-badge">可點格微調</span></h2>
+        </div>
+        <div class="staff-tools">
+          <button type="button" id="listEmployees" class="secondary">列出區間員工</button>
+          <p class="staff-help">勾選整位員工為優先排班；優先等級數字越小越優先。勾選後可選「依回報職務」、「優先內場」或「優先外場」。</p>
+          <div id="employeeList" class="staff-list"></div>
+          <div id="priorityStatus" class="staff-status" role="status"></div>
+          <div class="schedule-actions">
+            <button type="button" id="generateSchedule">自動產生班表</button>
+            <button type="button" id="loadSavedSchedule" class="secondary">載入已存班表</button>
+            <button type="button" id="saveDraftSchedule" class="secondary" hidden>儲存為草案</button>
+            <button type="button" id="publishSchedule" hidden>正式發布班表</button>
+            <button type="button" id="copyLineSchedule" class="secondary" hidden>📋 複製 LINE 班表</button>
+            <button type="button" id="pushScheduleLineBtn" class="secondary" hidden>📨 推播班表到 LINE</button>
+            <button type="button" id="downloadSchedule" class="secondary" hidden>下載正式班表（.xlsx）</button>
+            <button type="button" id="downloadDailyCheck" class="secondary" hidden>下載每日管理檢查總表（A4）</button>
+            <span id="unsavedBadge" class="badge-warn" hidden style="align-self:center">● 尚有未儲存微調</span>
+          </div>
+          <div id="publishStatus" class="publish-status" role="status" aria-live="polite"></div>
+          <div id="scheduleSummary" class="schedule-summary" aria-live="polite"></div>
+          <div id="scheduleTable"></div>
+          <div id="scheduleAnalytics" style="margin-top:14px"></div>
+        </div>
+      </section>
+
+      <section class="card" id="incomingSupportCard" hidden>
+        <div class="section-head">
+          <h2>外店派來支援名單 <span class="section-badge">自動連動</span></h2>
+          <span class="hint">其他分店指派來本店支援的人員會自動列於此，並一併匯入本店 A4 每日管理檢查總表。</span>
+        </div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead><tr><th>日期</th><th>班別</th><th>職務</th><th>時段</th><th>支援人員</th><th>來源分店</th></tr></thead>
+            <tbody id="incomingSupportBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="shiftRequestsCard">
+        <div class="section-head">
+          <h2>請假／換班申請與班表異動紀錄 <span id="pendingReqBadge" class="badge-muted">0 件待審</span></h2>
+        </div>
+        <div id="shiftReqStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead><tr><th>申請人</th><th>日期與班別</th><th>類型／代班人</th><th>原因</th><th>狀態</th><th>操作</th></tr></thead>
+            <tbody id="shiftRequestsBody"><tr><td colspan="6" class="empty">尚無請假／換班申請</td></tr></tbody>
+          </table>
+        </div>
+        <details class="shortage-details" style="margin-top:14px">
+          <summary style="color:var(--ink-soft)">班表異動歷史紀錄（最近 30 筆）</summary>
+          <div class="shortage-wrap">
+            <table class="schedule-table">
+              <thead><tr><th>時間</th><th>區間</th><th>操作人員</th><th>異動內容</th></tr></thead>
+              <tbody id="auditLogsBody"><tr><td colspan="4" class="empty">尚無異動紀錄</td></tr></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <div id="paneAttendance" class="tab-pane" hidden>
+      <section class="card">
+        <div class="section-head">
+          <h2>員工工時對帳彙總 <span class="section-badge">會計核薪</span></h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="refreshAttendanceBtn" class="secondary" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">重新整理</button>
+            <button type="button" id="downloadReconciliationBtn" style="height:34px;min-height:34px;padding:0 12px;font-size:13px">📊 下載會計對帳報表（.xlsx）</button>
+          </div>
+        </div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead><tr><th>員工</th><th>排班（天／時）</th><th>實打（天／時）</th><th>差異時數</th><th>平日／假日實打</th><th>跨店支援</th><th>漏打下班卡</th></tr></thead>
+            <tbody id="attSummaryBody"><tr><td colspan="7" class="empty">載入對帳資料中…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>打卡明細與主管補登／修正</h2>
+          <span class="hint">員工忘記打卡時，店長可於此補登或直接修改起訖時間（系統自動留存修正人紀錄）。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="manualAttEmp">員工姓名</label><input id="manualAttEmp" type="text" maxlength="100" placeholder="輸入員工姓名"></div>
+          <div class="field"><label for="manualAttIn">上班時間</label><input id="manualAttIn" type="datetime-local"></div>
+          <div class="field"><label for="manualAttOut">下班時間</label><input id="manualAttOut" type="datetime-local"></div>
+          <div class="field"><label for="manualAttNote">備註</label><input id="manualAttNote" type="text" maxlength="255" placeholder="例如：補登忘記打卡"></div>
+          <button type="button" id="addManualAttBtn">＋ 補登打卡</button>
+        </div>
+        <div id="attStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:10px">
+          <table class="rule-table">
+            <thead><tr><th>員工</th><th>上班打卡</th><th>下班打卡</th><th>實打</th><th>備註</th><th>操作</th></tr></thead>
+            <tbody id="attRecordsBody"><tr><td colspan="6" class="empty">此區間尚無打卡紀錄</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="paneReports" class="tab-pane" hidden>
+      <section class="card">
+        <div class="section-head">
+          <h2>員工原始回報矩陣</h2>
+          <span id="count" class="count">請選擇日期區間</span>
+        </div>
+        <p class="matrix-hint">與 Excel 班表檢視相同：早班、晚班分表，日期橫向排列。未填時段與未回報日期均視為休。可左右滑動查看日期。</p>
+        <div id="rows"><p class="empty">選擇日期區間後載入資料</p></div>
+      </section>
+    </div>
+
+    <div id="paneRules" class="tab-pane" hidden>
+      <section class="card" id="shiftRulesSection">
+        <div class="section-head">
+          <h2>班位時段與人數設定 <span class="section-badge">可自訂</span></h2>
+          <span class="hint">調整後會套用到自動排班與草案 Excel；跨午夜結束請填 00:00。</span>
+        </div>
+        <div class="rules-bar">
+          <div class="seg-group" role="tablist" aria-label="日別篩選">
+            <button type="button" id="ruleTabWeekday" class="seg-btn active">平日班位</button>
+            <button type="button" id="ruleTabWeekend" class="seg-btn">假日班位</button>
+          </div>
+          <div class="seg-group" role="tablist" aria-label="職務篩選">
+            <button type="button" id="ruleRoleAll" class="seg-btn active">全部職務</button>
+            <button type="button" id="ruleRoleInner" class="seg-btn">內場</button>
+            <button type="button" id="ruleRoleOuter" class="seg-btn">外場</button>
+          </div>
+        </div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead>
+              <tr>
+                <th>班別</th>
+                <th>職務</th>
+                <th>開始時間</th>
+                <th>結束時間</th>
+                <th>替代時段（選填）</th>
+                <th>人數</th>
+                <th>必要班位</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="shiftRulesBody">
+              <tr><td colspan="8" class="empty">載入班位設定中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="rules-actions">
+          <button type="button" id="addShiftRule" class="secondary">＋ 新增班位</button>
+          <button type="button" id="saveShiftRules">儲存班位設定</button>
+          <button type="button" id="resetShiftRules" class="secondary">恢復預設</button>
+          <span id="shiftRulesStatus" class="rules-status" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="card" id="locksSection">
+        <div class="section-head">
+          <h2>填報截止時間鎖定 <span class="section-badge">防變動</span></h2>
+          <span class="hint">超過截止時間後，員工端將無法再送出或修改該區間的回報。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="lockFrom">區間開始</label><input id="lockFrom" type="date"></div>
+          <div class="field"><label for="lockTo">區間結束</label><input id="lockTo" type="date"></div>
+          <div class="field"><label for="lockDeadline">截止時間</label><input id="lockDeadline" type="datetime-local"></div>
+          <div class="field"><label for="lockNote">備註（選填）</label><input id="lockNote" type="text" maxlength="200" placeholder="例如：12月上半月排班"></div>
+          <button type="button" id="addLockBtn">新增截止鎖定</button>
+        </div>
+        <div id="lockStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:10px">
+          <table class="rule-table">
+            <thead><tr><th>區間</th><th>截止時間</th><th>狀態</th><th>備註</th><th>操作</th></tr></thead>
+            <tbody id="locksBody"><tr><td colspan="5" class="empty">尚無截止設定</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="specialDatesSection">
+        <div class="section-head">
+          <h2>國定假日與店休日設定 <span class="section-badge">特殊日期</span></h2>
+          <span class="hint">設定國定假日（平日套用假日班位）、店休日（不排班、不計缺額）或補班日（週六套用平日班位）。</span>
+        </div>
+        <div id="twHolidayImportBar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px" hidden>
+          <label for="twHolidayYear" style="font-size:13px;font-weight:750;color:var(--ink-soft)">年度：</label>
+          <input id="twHolidayYear" type="number" min="2020" max="2035" value="2026" style="width:92px;height:36px;border:1px solid var(--line-strong);border-radius:9px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit">
+          <button type="button" id="importTwHolidaysBtn" class="secondary" style="height:36px;min-height:36px;padding:0 12px;font-size:13px">🇹🇼 一鍵匯入台灣國定假日</button>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="specialDateInput">日期</label><input id="specialDateInput" type="date"></div>
+          <div class="field"><label for="specialDateMode">日期模式</label><select id="specialDateMode" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"><option value="HOLIDAY">國定假日（套用假日班位）</option><option value="CLOSED">店休日（不排班）</option><option value="WEEKDAY">補班日（套用平日班位）</option></select></div>
+          <div class="field"><label for="specialDateLabel">名稱說明</label><input id="specialDateLabel" type="text" maxlength="100" placeholder="例如：中秋節、設備維修店休"></div>
+          <label id="specialDateGlobalWrap" class="req-check" hidden style="padding-bottom:8px;font-size:13px"><input id="specialDateGlobal" type="checkbox" checked>套用全部分店</label>
+          <button type="button" id="addSpecialDateBtn">＋ 新增特殊日期</button>
+        </div>
+        <div id="specialDateStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:10px">
+          <table class="rule-table">
+            <thead><tr><th>日期</th><th>模式</th><th>名稱</th><th>適用範圍</th><th>操作</th></tr></thead>
+            <tbody id="specialDatesBody"><tr><td colspan="5" class="empty">尚無特殊日期設定</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="branchesSection">
+        <div class="section-head">
+          <h2>分店清單管理 <span class="section-badge">跨店支援</span></h2>
+          <span class="hint">設定所有分店名稱（預設 7 家）；點格微調排班時可直接選取「支援分店」，並顯示在正式班表與 A4 檢查總表上。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="newBranchName">新增分店名稱</label><input id="newBranchName" type="text" maxlength="40" placeholder="例如：板橋店"></div>
+          <button type="button" id="addBranchBtn">＋ 新增分店</button>
+        </div>
+        <div id="branchStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:10px">
+          <table class="rule-table">
+            <thead><tr><th>分店名稱</th><th>LINE 群組 ID（選填）</th><th>操作</th></tr></thead>
+            <tbody id="branchesBody"><tr><td colspan="3" class="empty">載入分店中…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="lineConfigSection" hidden>
+        <div class="section-head">
+          <h2>LINE 群組推播整合設定 <span id="lineTokenBadge" class="badge-muted">未設定</span></h2>
+          <span class="hint">填入 LINE Messaging API 的 Channel Access Token，並在上方分店清單綁定各店 LINE 群組 ID，即可一鍵推播班表、催填名單與請假通知。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field" style="grid-column:1 / span 2"><label for="lineTokenInput">Channel Access Token</label><input id="lineTokenInput" type="password" autocomplete="off" placeholder="請貼上 LINE Messaging API Channel Access Token"></div>
+          <button type="button" id="saveLineTokenBtn">儲存 Token</button>
+        </div>
+        <div id="lineConfigStatus" class="rules-status" role="status"></div>
+        <p class="hint" style="margin-top:10px">Webhook URL：<code>/api/public/line/webhook</code>（將官方帳號拉進分店群組並發一句話，下方會自動顯示偵測到的群組 ID，複製貼到上方分店清單即可）。</p>
+        <div id="lineDetectedGroups" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div>
+      </section>
+    </div>
+
+    <div id="paneAccounts" class="tab-pane" hidden>
+      <section class="card" id="directCreateUserSection" hidden>
+        <div class="section-head">
+          <h2>直接建立帳號 <span class="section-badge">總部專用</span></h2>
+          <span class="hint">總部管理員可直接建立員工、分店經理或總部帳號，無需透過邀請碼；分店帳號將建立於目前上方選取的分店。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="newUserDisplayName">顯示姓名</label><input id="newUserDisplayName" type="text" maxlength="100" placeholder="例如：王小明"></div>
+          <div class="field"><label for="newUserUsername">登入帳號</label><input id="newUserUsername" type="text" maxlength="80" autocomplete="off" placeholder="英數字，例如 store2_mgr"></div>
+          <div class="field"><label for="newUserPassword">初始密碼</label><input id="newUserPassword" type="password" autocomplete="new-password" placeholder="至少 4 碼"></div>
+          <div class="field"><label for="newUserRole">帳號角色</label><select id="newUserRole" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"><option value="EMPLOYEE">員工</option><option value="MANAGER">分店經理（店長）</option><option value="ADMIN">總部管理員</option></select></div>
+          <button type="button" id="createUserDirectBtn">＋ 直接建立帳號</button>
+        </div>
+        <div id="directUserStatus" class="rules-status" role="status"></div>
+      </section>
+
+      <section class="card" id="invitesSection">
+        <div class="section-head">
+          <h2>員工帳號與邀請碼管理 <span class="section-badge">帳號權限</span></h2>
+          <span class="hint">發送一次性邀請碼給員工，註冊後帳號即綁定該員工姓名，不可冒名填報。</span>
+        </div>
+        <div class="inline-form">
+          <div class="field"><label for="inviteEmployeeName">受邀員工姓名</label><input id="inviteEmployeeName" type="text" maxlength="100" placeholder="請輸入員工姓名"></div>
+          <div id="inviteRoleWrap" class="field" hidden><label for="inviteTargetRole">受邀角色</label><select id="inviteTargetRole" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"><option value="EMPLOYEE">員工</option><option value="MANAGER">分店經理（店長）</option></select></div>
+          <div class="field"><label for="inviteValidDays">有效天數</label><input id="inviteValidDays" type="number" min="1" max="30" value="7"></div>
+          <button type="button" id="createInviteBtn">產生邀請碼</button>
+        </div>
+        <div id="inviteStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:10px">
+          <table class="rule-table">
+            <thead><tr><th>員工姓名</th><th>邀請碼 / 註冊連結</th><th>狀態</th><th>到期時間</th><th>操作</th></tr></thead>
+            <tbody id="invitesBody"><tr><td colspan="5" class="empty">尚無邀請紀錄</td></tr></tbody>
+          </table>
+        </div>
+        <h3 style="margin:18px 0 8px;font-size:15px">已註冊帳號列表</h3>
+        <div id="userStatus" class="rules-status" role="status"></div>
+        <div class="rule-table-wrap" style="margin-top:8px">
+          <table class="rule-table">
+            <thead><tr><th>員工姓名</th><th>登入帳號</th><th>角色</th><th>建立時間</th><th>操作</th></tr></thead>
+            <tbody id="usersBody"><tr><td colspan="5" class="empty">載入帳號中…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="cellModal" class="cell-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="cellModalTitle">
+      <div class="cell-modal">
+        <h3 id="cellModalTitle">快速微調班次</h3>
+        <div id="cellModalHint" class="hint"></div>
+        <div class="field">
+          <label for="cellModalEmp">指派員工</label>
+          <select id="cellModalEmp" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"></select>
+        </div>
+        <div class="edit-time-row">
+          <div class="field"><label for="cellModalStart">開始</label><input id="cellModalStart" type="time"></div>
+          <span style="padding-top:18px">–</span>
+          <div class="field"><label for="cellModalEnd">結束</label><input id="cellModalEnd" type="time"></div>
+        </div>
+        <div class="field">
+          <label for="cellModalBranch">跨店支援（選填）</label>
+          <select id="cellModalBranch" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"></select>
+        </div>
+        <div class="cell-modal-actions">
+          <button type="button" id="cellModalClear" class="danger-btn">設為缺人／移除</button>
+          <button type="button" id="cellModalCancel" class="secondary">取消</button>
+          <button type="button" id="cellModalSave">套用修改</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="managerPwdModal" class="cell-modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="mgrPwdTitle">
+      <div class="cell-modal">
+        <h3 id="mgrPwdTitle">修改經理密碼</h3>
+        <div class="field"><label for="mgrCurPwd">目前密碼</label><input id="mgrCurPwd" type="password" autocomplete="current-password"></div>
+        <div class="field"><label for="mgrNewPwd">新密碼（至少 6 碼）</label><input id="mgrNewPwd" type="password" autocomplete="new-password" minlength="6"></div>
+        <div class="field"><label for="mgrConfirmPwd">確認新密碼</label><input id="mgrConfirmPwd" type="password" autocomplete="new-password" minlength="6"></div>
+        <div id="mgrPwdStatus" class="rules-status" role="status"></div>
+        <div class="cell-modal-actions">
+          <button type="button" id="mgrPwdCancel" class="secondary">取消</button>
+          <button type="button" id="mgrPwdSave">更新密碼</button>
+        </div>
+      </div>
+    </div>
   </main>
-  <script>
-    const $=id=>document.getElementById(id),week='一二三四五六日';function iso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}function setDefaultDates(){const today=new Date(),year=today.getFullYear(),month=today.getMonth(),day=today.getDate();$('from').value=iso(new Date(year,month,day<=15?1:16));$('to').value=iso(day<=15?new Date(year,month,15):new Date(year,month+1,0))}setDefaultDates();
-    function label(date){const d=new Date(date+'T12:00:00');return `${d.getMonth()+1}/${d.getDate()}`}async function load(){const from=$('from').value,to=$('to').value;$('error').textContent='';if(!from||!to)return;if(from>to){$('error').textContent='開始日期不可晚於結束日期';return}try{const response=await fetch(`/api/manager/availability?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);if(!response.ok)throw new Error(response.status===401?'請使用經理帳號登入。':'讀取資料失敗');const records=await response.json();$('count').textContent=`共 ${records.length} 筆日期回報`;$('rows').innerHTML=records.length?records.map(r=>{const d=new Date(r.date+'T12:00:00'),slots=r.status==='UNAVAILABLE'?'—':r.slots.map(s=>`${s.start}–${s.end}`).concat([r.earlyUnavailable?'早班休':'',r.eveningUnavailable?'晚班休':''].filter(Boolean)).join('；'),status=r.status==='UNAVAILABLE'?'無法上班':[r.earlyUnavailable?'早班休':'',r.eveningUnavailable?'晚班休':''].filter(Boolean).join('；')||'可上班';return `<tr><td data-label="日期">${label(r.date)}</td><td data-label="星期">週${week[d.getDay()===0?6:d.getDay()-1]}</td><td data-label="員工">${escapeHtml(r.employeeName)}</td><td data-label="職務">${escapeHtml(r.jobRole)}</td><td data-label="狀態"><span class="pill ${r.status==='UNAVAILABLE'||r.earlyUnavailable||r.eveningUnavailable?'off':''}">${escapeHtml(status)}</span></td><td data-label="可上班時段">${escapeHtml(slots)}</td></tr>`}).join(''):'<tr class="empty-row"><td colspan="6" class="empty">這個區間尚無填報</td></tr>'}catch(e){$('error').textContent=e.message}}
-    function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-    async function loadEmployees(){const from=$('from').value,to=$('to').value;$('error').textContent='';$('priorityStatus').textContent='';if(!from||!to||from>to){$('error').textContent='請先確認日期區間';return}try{const response=await fetch(`/api/manager/employees?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);if(!response.ok)throw new Error('載入員工名單失敗');const employees=await response.json();$('employeeList').innerHTML=employees.length?employees.map(employee=>`<label class="staff-option"><input type="checkbox" class="priority-toggle" data-name="${escapeHtml(employee.name)}" ${employee.priority?'checked':''}><span>${escapeHtml(employee.name)}${employee.priority?'（優先）':''}</span></label>`).join(''):'<span class="staff-help">此日期區間尚無員工填報</span>';document.querySelectorAll('.priority-toggle').forEach(box=>box.onchange=async()=>{box.disabled=true;$('priorityStatus').textContent='儲存中…';try{const saved=await fetch('/api/manager/priority',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeName:box.dataset.name,prioritized:box.checked})});if(!saved.ok)throw new Error('儲存失敗');$('priorityStatus').textContent=`已${box.checked?'標記':'取消'} ${box.dataset.name} 的優先排班`;box.nextElementSibling.textContent=`${box.dataset.name}${box.checked?'（優先）':''}`}catch(error){box.checked=!box.checked;$('priorityStatus').textContent=error.message}finally{box.disabled=false}})}catch(error){$('error').textContent=error.message}}
-    function periodQuery(path){const from=$('from').value,to=$('to').value;if(!from||!to||from>to){$('error').textContent='請確認日期區間';return null}return `${path}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}
-    async function generateSchedule(){const url=periodQuery('/api/manager/schedule');if(!url)return;$('error').textContent='';$('scheduleSummary').textContent='正在依員工填報與優先標記產生班表…';$('scheduleTable').innerHTML='';try{const response=await fetch(url);if(!response.ok)throw new Error('自動排班失敗');const data=await response.json();$('scheduleSummary').innerHTML=`必要班位 ${data.requiredSlots} 個，已安排 ${data.assignedRequiredSlots} 個，<span class="missing-count">缺額 ${data.missingRequiredSlots} 個</span>。可在 Excel 草案中調整。`;$('scheduleTable').innerHTML=`<table class="schedule-table"><thead><tr><th>日期</th><th>班別</th><th>職務</th><th>時間</th><th>員工／狀態</th></tr></thead><tbody>${data.entries.map(item=>{const d=new Date(item.date+'T12:00:00'),dateLabel=`${d.getMonth()+1}/${d.getDate()}`,state=item.assigned?(item.priority?'優先安排':'已安排'):item.required?'缺人':'可增打烊';return `<tr class="${item.assigned?'':item.required?'unfilled':'optional'}"><td data-label="日期">${dateLabel}</td><td data-label="班別">${escapeHtml(item.shift)}</td><td data-label="職務">${escapeHtml(item.jobRole)}</td><td data-label="時間">${escapeHtml(item.start)}–${escapeHtml(item.end)}</td><td data-label="員工／狀態">${item.assigned?escapeHtml(item.employeeName):escapeHtml(state)}</td></tr>`}).join('')}</tbody></table>`;$('downloadSchedule').hidden=false}catch(error){$('scheduleSummary').textContent='';$('error').textContent=error.message}}
-    $('periodForm').onsubmit=e=>{e.preventDefault();load()};$('listEmployees').onclick=loadEmployees;$('generateSchedule').onclick=generateSchedule;$('downloadSchedule').onclick=()=>{const url=periodQuery('/api/manager/schedule.xlsx');if(url)window.location.href=url};$('export').onclick=()=>{const url=periodQuery('/api/manager/export.xlsx');if(url)window.location.href=url};load();
-  </script>
+
+  <script src="/js/manager.js"></script>
 </body>
 </html>

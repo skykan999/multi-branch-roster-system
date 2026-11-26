@@ -8,10 +8,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/roster?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Taipei
       SPRING_DATASOURCE_USERNAME: roster_app
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in .env}
-      MANAGER_USERNAME: ${MANAGER_USERNAME:-manager}
-      MANAGER_PASSWORD: ${MANAGER_PASSWORD:?Set MANAGER_PASSWORD in .env}
+      MANAGER_USERNAME: ${MANAGER_USERNAME:-admin}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-admin}
+      TZ: Asia/Taipei
     ports:
-      - "8080:8080"
+      - "${APP_PORT:-8081}:8080"
     restart: unless-stopped
 
   mysql:
@@ -23,7 +24,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       TZ: Asia/Taipei
     ports:
-      - "127.0.0.1:3307:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3308}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
