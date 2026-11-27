@@ -343,6 +343,7 @@
         </div>
         <div class="inline-form">
           <div class="field"><label for="newUserDisplayName">顯示姓名</label><input id="newUserDisplayName" type="text" maxlength="100" placeholder="例如：王小明"></div>
+          <div class="field"><label for="newUserRosterName">班表稱謂（選填）</label><input id="newUserRosterName" type="text" maxlength="100" placeholder="如：王經理"></div>
           <div class="field"><label for="newUserUsername">登入帳號</label><input id="newUserUsername" type="text" maxlength="80" autocomplete="off" placeholder="英數字，例如 store2_mgr"></div>
           <div class="field"><label for="newUserPassword">初始密碼</label><input id="newUserPassword" type="password" autocomplete="new-password" placeholder="至少 4 碼"></div>
           <div class="field"><label for="newUserRole">帳號角色</label><select id="newUserRole" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"><option value="EMPLOYEE">員工</option><option value="MANAGER">分店經理（店長）</option><option value="ADMIN">總部管理員</option></select></div>
@@ -354,11 +355,12 @@
       <section class="card" id="invitesSection">
         <div class="section-head">
           <h2>員工帳號與邀請碼管理 <span class="section-badge">帳號權限</span></h2>
-          <span class="hint">發送一次性邀請碼給員工，註冊後帳號即綁定該員工姓名，不可冒名填報。</span>
+          <span class="hint">可用次數設為 1 為單人一次性邀請碼；設大於 1（如 50）即可作為分店共用註冊碼，開站後可隨時撤銷或刪除。</span>
         </div>
         <div class="inline-form">
-          <div class="field"><label for="inviteEmployeeName">受邀員工姓名</label><input id="inviteEmployeeName" type="text" maxlength="100" placeholder="請輸入員工姓名"></div>
+          <div class="field"><label for="inviteEmployeeName">員工姓名 / 共用碼備註</label><input id="inviteEmployeeName" type="text" maxlength="100" placeholder="例如：王小明 或 信義店開站共用碼"></div>
           <div id="inviteRoleWrap" class="field" hidden><label for="inviteTargetRole">受邀角色</label><select id="inviteTargetRole" style="width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 10px;background:var(--input-bg);color:var(--ink);font:inherit"><option value="EMPLOYEE">員工</option><option value="MANAGER">分店經理（店長）</option></select></div>
+          <div class="field"><label for="inviteMaxUses">可用次數</label><input id="inviteMaxUses" type="number" min="1" max="500" value="1"></div>
           <div class="field"><label for="inviteValidDays">有效天數</label><input id="inviteValidDays" type="number" min="1" max="30" value="7"></div>
           <button type="button" id="createInviteBtn">產生邀請碼</button>
         </div>

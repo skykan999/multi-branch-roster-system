@@ -186,7 +186,8 @@ public class ManagerController {
         requireAdmin(authentication);
         Long effectiveBranch = resolveBranchId(authentication, branchId != null ? branchId : request.branchId());
         return userAccountService.createUserDirect(
-                request.username(), request.displayName(), request.password(), request.role(), effectiveBranch);
+                request.username(), request.displayName(), request.rosterName(),
+                request.password(), request.role(), effectiveBranch);
     }
 
     @DeleteMapping("/users/{id}")
@@ -202,6 +203,23 @@ public class ManagerController {
                                                      Authentication authentication) {
         AppUser actor = requireActor(authentication);
         return userAccountService.renameUser(id, request.displayName(), actor.getBranchId(), "ADMIN".equals(actor.getRole()));
+    }
+
+    @PutMapping("/users/{id}/roster-name")
+    public UserAccountService.UserSummary updateRosterName(@PathVariable Long id,
+                                                           @RequestBody RosterNameRequest request,
+                                                           Authentication authentication) {
+        requireAdmin(authentication);
+        return userAccountService.updateRosterName(id, request.rosterName());
+    }
+
+    @PutMapping("/users/{id}/role")
+    public UserAccountService.UserSummary updateUserRole(@PathVariable Long id,
+                                                         @RequestBody RoleUpdateRequest request,
+                                                         Authentication authentication) {
+        requireAdmin(authentication);
+        AppUser actor = requireActor(authentication);
+        return userAccountService.updateUserRole(id, request.role(), request.branchId(), actor.getUsername());
     }
 
     @PostMapping("/users/{id}/reset-password")
@@ -339,7 +357,9 @@ public class ManagerController {
         Long effectiveBranch = resolveBranchId(authentication, branchId != null ? branchId : request.branchId());
         String targetRole = isAdmin && "MANAGER".equalsIgnoreCase(request.targetRole()) ? "MANAGER" : "EMPLOYEE";
         int days = request.validDays() == null ? 7 : request.validDays();
-        return userAccountService.createInvite(request.employeeName(), effectiveBranch, targetRole, days, actor.getUsername());
+        int maxUses = request.maxUses() == null ? 1 : request.maxUses();
+        return userAccountService.createInvite(
+                request.employeeName(), effectiveBranch, targetRole, days, actor.getUsername(), maxUses);
     }
 
     @PostMapping("/invites/{id}/revoke")
@@ -595,7 +615,7 @@ public class ManagerController {
 
     public record PriorityUpdate(String employeeName, boolean prioritized, String priorityRole, Integer priorityRank) { }
 
-    public record InviteCreateRequest(String employeeName, Integer validDays, Long branchId, String targetRole) { }
+    public record InviteCreateRequest(String employeeName, Integer validDays, Long branchId, String targetRole, Integer maxUses) { }
 
     public record LockCreateRequest(String periodFrom, String periodTo, String deadlineAt, String note) { }
 
@@ -604,7 +624,11 @@ public class ManagerController {
 
     public record RenameUserRequest(String displayName) { }
 
-    public record CreateUserRequest(String username, String displayName, String password, String role, Long branchId) { }
+    public record RosterNameRequest(String rosterName) { }
+
+    public record RoleUpdateRequest(String role, Long branchId) { }
+
+    public record CreateUserRequest(String username, String displayName, String rosterName, String password, String role, Long branchId) { }
 
     public record TransferBranchRequest(Long branchId) { }
 

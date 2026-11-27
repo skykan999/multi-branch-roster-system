@@ -76,6 +76,10 @@
         </div>
       </div>
       <div id="inviteInfo" class="invite-info" hidden></div>
+      <div id="displayNameWrap" class="field" hidden>
+        <label for="displayName">您的真實姓名</label>
+        <input id="displayName" maxlength="100" placeholder="例如：王小明">
+      </div>
       <div class="field">
         <label for="username">自訂登入帳號（英數字或 Email）</label>
         <input id="username" autocomplete="username" required minlength="3" maxlength="80" placeholder="例如：amy.lin">
@@ -105,7 +109,13 @@
         const res=await fetch(`/api/auth/invite?code=${encodeURIComponent(code)}`);
         if(!res.ok){const b=await res.json().catch(()=>({}));throw new Error(b.message||'邀請碼無效')}
         const info=await res.json();
-        $('inviteInfo').textContent=`已驗證邀請碼！綁定員工姓名：${info.employeeName}`;
+        if(info.shared){
+          $('displayNameWrap').hidden=false;$('displayName').required=true;
+          $('inviteInfo').textContent=`已驗證分店共用碼（${info.employeeName}）！剩餘名額：${info.remainingUses} / ${info.maxUses}`;
+        }else{
+          $('displayNameWrap').hidden=true;$('displayName').required=false;$('displayName').value='';
+          $('inviteInfo').textContent=`已驗證邀請碼！綁定員工姓名：${info.employeeName}`;
+        }
         $('inviteInfo').hidden=false;
       }catch(err){$('msg').textContent=err.message}
     }
@@ -117,7 +127,8 @@
       if($('password').value!==$('confirmPassword').value){$('msg').textContent='兩次輸入的密碼不一致';return}
       $('submitBtn').disabled=true;$('submitBtn').textContent='註冊中…';
       try{
-        const res=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inviteCode:$('inviteCode').value.trim(),username:$('username').value.trim(),password:$('password').value})});
+        const displayName=$('displayNameWrap').hidden?null:$('displayName').value.trim();
+        const res=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inviteCode:$('inviteCode').value.trim(),username:$('username').value.trim(),password:$('password').value,displayName})});
         if(!res.ok){const b=await res.json().catch(()=>({}));throw new Error(b.message||'註冊失敗')}
         location.href='/';
       }catch(err){$('msg').textContent=err.message}

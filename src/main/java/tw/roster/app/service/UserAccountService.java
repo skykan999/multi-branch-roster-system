@@ -66,12 +66,22 @@ public class UserAccountService {
     @Transactional
     public UserSummary createUserDirect(String username, String displayName, String rawPassword,
                                         String role, Long branchId) {
+        return createUserDirect(username, displayName, null, rawPassword, role, branchId);
+    }
+
+    @Transactional
+    public UserSummary createUserDirect(String username, String displayName, String rosterName,
+                                        String rawPassword, String role, Long branchId) {
         if (displayName == null || displayName.isBlank()) {
             throw new IllegalArgumentException("請輸入顯示姓名");
         }
         String trimmedName = displayName.trim();
         if (trimmedName.length() > 100) {
             throw new IllegalArgumentException("姓名長度不可超過 100 字");
+        }
+        String trimmedRoster = (rosterName == null || rosterName.isBlank()) ? null : rosterName.trim();
+        if (trimmedRoster != null && trimmedRoster.length() > 100) {
+            throw new IllegalArgumentException("班表顯示名稱長度不可超過 100 字");
         }
         if (username == null || username.trim().length() < 3 || username.trim().length() > 80) {
             throw new IllegalArgumentException("帳號長度需為 3 到 80 個字元");
@@ -86,15 +96,14 @@ public class UserAccountService {
         if (userRepository.existsByUsernameIgnoreCase(normalizedUser)) {
             throw new IllegalArgumentException("此登入帳號已被使用：" + normalizedUser);
         }
-        if (userRepository.existsByDisplayName(trimmedName)) {
-            throw new IllegalArgumentException("此姓名已註冊帳號：" + trimmedName);
-        }
         String normalizedRole = "ADMIN".equalsIgnoreCase(role) ? "ADMIN"
                 : ("MANAGER".equalsIgnoreCase(role) ? "MANAGER" : "EMPLOYEE");
         Long effectiveBranch = "ADMIN".equals(normalizedRole) ? null : (branchId == null ? 1L : branchId);
-        AppUser saved = userRepository.save(new AppUser(
+        AppUser entity = new AppUser(
                 normalizedUser, trimmedName, passwordEncoder.encode(rawPassword),
-                normalizedRole, effectiveBranch, LocalDateTime.now()));
+                normalizedRole, effectiveBranch, LocalDateTime.now());
+        entity.updateRosterName(trimmedRoster);
+        AppUser saved = userRepository.save(entity);
         return toUserSummary(saved);
     }
 
@@ -125,8 +134,63 @@ public class UserAccountService {
         if (branchId == null) return List.of();
         return userRepository.findAllByOrderByRoleDescDisplayNameAsc().stream()
                 .filter(u -> u.isActive() && "EMPLOYEE".equals(u.getRole()) && branchId.equals(u.getBranchId()))
-                .map(AppUser::getDisplayName)
+                .map(AppUser::getEffectiveRosterName)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> listAssignableRosterNamesByBranch(Long branchId) {
+        if (branchId == null) return List.of();
+        return userRepository.findAllByOrderByRoleDescDisplayNameAsc().stream()
+                .filter(u -> u.isActive() && (
+                        branchId.equals(u.getBranchId())
+                        || ("ADMIN".equals(u.getRole()) && u.getRosterName() != null && !u.getRosterName().isBlank())))
+                .map(AppUser::getEffectiveRosterName)
+                .distinct()
+                .toList();
+    }
+
+    @Transactional
+    public UserSummary updateUserRole(Long id, String targetRole, Long fallbackBranchId, String actingUsername) {
+        if (targetRole == null || targetRole.isBlank()) {
+            throw new IllegalArgumentException("請選擇目標角色");
+        }
+        String normalizedRole = switch (targetRole.trim().toUpperCase()) {
+            case "ADMIN" -> "ADMIN";
+            case "MANAGER" -> "MANAGER";
+            case "EMPLOYEE" -> "EMPLOYEE";
+            default -> throw new IllegalArgumentException("不支援的帳號角色：" + targetRole);
+        };
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("找不到使用者帳號"));
+        if (user.getUsername().equalsIgnoreCase(actingUsername)) {
+            throw new IllegalArgumentException("不可修改目前登入中帳號的角色");
+        }
+        user.updateRole(normalizedRole);
+        if ("ADMIN".equals(normalizedRole)) {
+            user.updateBranchId(null);
+        } else if (user.getBranchId() == null) {
+            user.updateBranchId(fallbackBranchId != null ? fallbackBranchId : 1L);
+        }
+        return toUserSummary(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserSummary updateRosterName(Long id, String newRosterName) {
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("找不到使用者帳號"));
+        String trimmed = (newRosterName == null || newRosterName.isBlank()) ? null : newRosterName.trim();
+        if (trimmed != null && trimmed.length() > 100) {
+            throw new IllegalArgumentException("班表顯示名稱長度不可超過 100 字");
+        }
+        String oldEffective = user.getEffectiveRosterName();
+        user.updateRosterName(trimmed);
+        userRepository.saveAndFlush(user);
+        String newEffective = user.getEffectiveRosterName();
+        if (!oldEffective.equals(newEffective)) {
+            syncEmployeeNameReferences(user.getBranchId(), oldEffective, newEffective);
+        }
+        return toUserSummary(user);
     }
 
     @Transactional
@@ -167,32 +231,36 @@ public class UserAccountService {
     }
 
     private UserSummary toUserSummary(AppUser u) {
-        return new UserSummary(u.getId(), u.getUsername(), u.getDisplayName(),
+        return new UserSummary(u.getId(), u.getUsername(), u.getDisplayName(), u.getRosterName(),
                 u.getRole(), u.getBranchId(), u.isActive(), u.getCreatedAt().toString());
     }
 
     @Transactional
     public InviteSummary createInvite(String employeeName, int validDays, String managerUsername) {
-        return createInvite(employeeName, 1L, "EMPLOYEE", validDays, managerUsername);
+        return createInvite(employeeName, 1L, "EMPLOYEE", validDays, managerUsername, 1);
     }
 
     @Transactional
     public InviteSummary createInvite(String employeeName, Long branchId, String targetRole,
                                       int validDays, String managerUsername) {
+        return createInvite(employeeName, branchId, targetRole, validDays, managerUsername, 1);
+    }
+
+    @Transactional
+    public InviteSummary createInvite(String employeeName, Long branchId, String targetRole,
+                                      int validDays, String managerUsername, int maxUses) {
+        int clampedUses = maxUses <= 0 ? 1 : Math.min(maxUses, 500);
         if (employeeName == null || employeeName.isBlank()) {
-            throw new IllegalArgumentException("請輸入受邀人員姓名");
+            throw new IllegalArgumentException(clampedUses > 1 ? "請輸入共用邀請碼備註名稱" : "請輸入受邀人員姓名");
         }
         String trimmedName = employeeName.trim();
-        if (userRepository.existsByDisplayName(trimmedName)) {
-            throw new IllegalArgumentException("此姓名已註冊帳號：" + trimmedName);
-        }
         String role = "MANAGER".equalsIgnoreCase(targetRole) ? "MANAGER" : "EMPLOYEE";
         Long effectiveBranch = branchId == null ? 1L : branchId;
         int days = validDays <= 0 ? 7 : Math.min(validDays, 30);
         String code = generateCode();
         LocalDateTime now = LocalDateTime.now();
         EmployeeInvite saved = inviteRepository.save(
-                new EmployeeInvite(code, trimmedName, effectiveBranch, role, managerUsername, now, now.plusDays(days)));
+                new EmployeeInvite(code, trimmedName, effectiveBranch, role, managerUsername, now, now.plusDays(days), clampedUses));
         return toInviteSummary(saved);
     }
 
@@ -293,18 +361,28 @@ public class UserAccountService {
         if (oldName.equals(trimmed)) {
             return toUserSummary(user);
         }
-        if (userRepository.existsByDisplayName(trimmed)) {
-            throw new IllegalArgumentException("已有其他帳號使用姓名：" + trimmed);
-        }
+        String oldEffective = user.getEffectiveRosterName();
         user.updateDisplayName(trimmed);
         userRepository.saveAndFlush(user);
-        if (jdbcTemplate != null) {
-            jdbcTemplate.update("UPDATE availability_day SET employee_name = ? WHERE employee_name = ?", trimmed, oldName);
-            jdbcTemplate.update("UPDATE employee_priority SET employee_name = ? WHERE employee_name = ?", trimmed, oldName);
-            jdbcTemplate.update("UPDATE published_schedule_entry SET employee_name = ? WHERE employee_name = ?", trimmed, oldName);
-            jdbcTemplate.update("UPDATE employee_invite SET employee_name = ? WHERE employee_name = ?", trimmed, oldName);
+        String newEffective = user.getEffectiveRosterName();
+        if (!oldEffective.equals(newEffective)) {
+            syncEmployeeNameReferences(user.getBranchId(), oldEffective, newEffective);
         }
         return toUserSummary(user);
+    }
+
+    private void syncEmployeeNameReferences(Long branchId, String oldName, String newName) {
+        if (jdbcTemplate == null) return;
+        if (branchId != null) {
+            jdbcTemplate.update("UPDATE availability_day SET employee_name = ? WHERE branch_id = ? AND employee_name = ?", newName, branchId, oldName);
+            jdbcTemplate.update("UPDATE employee_priority SET employee_name = ? WHERE employee_name = ?", newName, oldName);
+            jdbcTemplate.update("UPDATE published_schedule_entry e JOIN published_schedule s ON e.schedule_id = s.id SET e.employee_name = ? WHERE s.branch_id = ? AND e.employee_name = ?", newName, branchId, oldName);
+            jdbcTemplate.update("UPDATE employee_invite SET employee_name = ? WHERE branch_id = ? AND max_uses = 1 AND employee_name = ?", newName, branchId, oldName);
+        } else {
+            jdbcTemplate.update("UPDATE availability_day SET employee_name = ? WHERE employee_name = ?", newName, oldName);
+            jdbcTemplate.update("UPDATE employee_priority SET employee_name = ? WHERE employee_name = ?", newName, oldName);
+            jdbcTemplate.update("UPDATE published_schedule_entry SET employee_name = ? WHERE employee_name = ?", newName, oldName);
+        }
     }
 
     @Transactional
@@ -356,11 +434,20 @@ public class UserAccountService {
     @Transactional(readOnly = true)
     public InvitePreview previewInvite(String inviteCode) {
         EmployeeInvite invite = validateInvite(inviteCode);
-        return new InvitePreview(invite.getInviteCode(), invite.getEmployeeName(), invite.getExpiresAt().toString());
+        int maxUses = invite.getMaxUses();
+        int usedCount = invite.getUsedCount();
+        int remaining = Math.max(0, maxUses - usedCount);
+        return new InvitePreview(invite.getInviteCode(), invite.getEmployeeName(),
+                invite.getExpiresAt().toString(), invite.isShared(), maxUses, usedCount, remaining);
     }
 
     @Transactional
     public AppUser registerWithInvite(String inviteCode, String username, String rawPassword) {
+        return registerWithInvite(inviteCode, username, rawPassword, null);
+    }
+
+    @Transactional
+    public AppUser registerWithInvite(String inviteCode, String username, String rawPassword, String customDisplayName) {
         EmployeeInvite invite = validateInvite(inviteCode);
         if (username == null || username.trim().length() < 3 || username.trim().length() > 80) {
             throw new IllegalArgumentException("帳號長度需為 3 到 80 個字元");
@@ -375,14 +462,23 @@ public class UserAccountService {
         if (userRepository.existsByUsernameIgnoreCase(normalizedUser)) {
             throw new IllegalArgumentException("此登入帳號已被使用");
         }
-        if (userRepository.existsByDisplayName(invite.getEmployeeName())) {
-            throw new IllegalArgumentException("此員工已完成註冊");
+        String resolvedDisplayName;
+        if (invite.isShared()) {
+            if (customDisplayName == null || customDisplayName.isBlank()) {
+                throw new IllegalArgumentException("請輸入您的姓名");
+            }
+            resolvedDisplayName = customDisplayName.trim();
+            if (resolvedDisplayName.length() > 100) {
+                throw new IllegalArgumentException("姓名長度不可超過 100 字");
+            }
+        } else {
+            resolvedDisplayName = invite.getEmployeeName();
         }
         LocalDateTime now = LocalDateTime.now();
         String role = invite.getTargetRole() == null || invite.getTargetRole().isBlank()
                 ? "EMPLOYEE" : invite.getTargetRole();
         AppUser user = userRepository.save(new AppUser(
-                normalizedUser, invite.getEmployeeName(), passwordEncoder.encode(rawPassword),
+                normalizedUser, resolvedDisplayName, passwordEncoder.encode(rawPassword),
                 role, invite.getBranchId(), now));
         invite.markUsed(normalizedUser, now);
         inviteRepository.save(invite);
@@ -398,8 +494,8 @@ public class UserAccountService {
         if (invite.isRevoked()) {
             throw new IllegalArgumentException("此邀請碼已被撤銷");
         }
-        if (invite.getUsedAt() != null) {
-            throw new IllegalArgumentException("此邀請碼已被使用");
+        if (invite.getUsedCount() >= invite.getMaxUses() || (!invite.isShared() && invite.getUsedAt() != null)) {
+            throw new IllegalArgumentException(invite.isShared() ? "此共用邀請碼名額已滿" : "此邀請碼已被使用");
         }
         if (invite.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("此邀請碼已過期，請聯絡經理重新發送");
@@ -417,7 +513,8 @@ public class UserAccountService {
     }
 
     private InviteSummary toInviteSummary(EmployeeInvite invite) {
-        String status = invite.getUsedAt() != null ? "USED"
+        boolean exhausted = invite.getUsedCount() >= invite.getMaxUses() || (!invite.isShared() && invite.getUsedAt() != null);
+        String status = exhausted ? "USED"
                 : invite.isRevoked() ? "REVOKED"
                 : invite.getExpiresAt().isBefore(LocalDateTime.now()) ? "EXPIRED" : "ACTIVE";
         return new InviteSummary(
@@ -426,17 +523,18 @@ public class UserAccountService {
                 invite.getCreatedBy(), invite.getCreatedAt().toString(),
                 invite.getExpiresAt().toString(),
                 invite.getUsedAt() == null ? null : invite.getUsedAt().toString(),
-                invite.getUsedByUsername(), status);
+                invite.getUsedByUsername(), status, invite.getMaxUses(), invite.getUsedCount());
     }
 
-    public record UserSummary(Long id, String username, String displayName, String role, Long branchId,
+    public record UserSummary(Long id, String username, String displayName, String rosterName, String role, Long branchId,
                               boolean active, String createdAt) { }
 
     public record InviteSummary(Long id, String inviteCode, String employeeName, Long branchId, String targetRole,
                                 String createdBy, String createdAt, String expiresAt, String usedAt,
-                                String usedByUsername, String status) { }
+                                String usedByUsername, String status, int maxUses, int usedCount) { }
 
-    public record InvitePreview(String inviteCode, String employeeName, String expiresAt) { }
+    public record InvitePreview(String inviteCode, String employeeName, String expiresAt,
+                                boolean shared, int maxUses, int usedCount, int remainingUses) { }
 
     public record PasswordResetResult(String username, String displayName, String temporaryPassword) { }
 }

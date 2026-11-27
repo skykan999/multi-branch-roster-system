@@ -46,6 +46,12 @@ public class EmployeeInvite {
     @Column(name = "revoked", nullable = false)
     private boolean revoked;
 
+    @Column(name = "max_uses", nullable = false)
+    private int maxUses = 1;
+
+    @Column(name = "used_count", nullable = false)
+    private int usedCount = 0;
+
     protected EmployeeInvite() {
     }
 
@@ -56,6 +62,11 @@ public class EmployeeInvite {
 
     public EmployeeInvite(String inviteCode, String employeeName, Long branchId, String targetRole,
                           String createdBy, LocalDateTime createdAt, LocalDateTime expiresAt) {
+        this(inviteCode, employeeName, branchId, targetRole, createdBy, createdAt, expiresAt, 1);
+    }
+
+    public EmployeeInvite(String inviteCode, String employeeName, Long branchId, String targetRole,
+                          String createdBy, LocalDateTime createdAt, LocalDateTime expiresAt, int maxUses) {
         this.inviteCode = inviteCode;
         this.employeeName = employeeName;
         this.branchId = branchId;
@@ -64,6 +75,8 @@ public class EmployeeInvite {
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
         this.revoked = false;
+        this.maxUses = Math.max(1, maxUses);
+        this.usedCount = 0;
     }
 
     public Long getId() { return id; }
@@ -77,10 +90,14 @@ public class EmployeeInvite {
     public LocalDateTime getUsedAt() { return usedAt; }
     public String getUsedByUsername() { return usedByUsername; }
     public boolean isRevoked() { return revoked; }
+    public int getMaxUses() { return maxUses <= 0 ? 1 : maxUses; }
+    public int getUsedCount() { return Math.max(0, usedCount); }
+    public boolean isShared() { return getMaxUses() > 1; }
 
     public void markUsed(String username, LocalDateTime now) {
         this.usedByUsername = username;
         this.usedAt = now;
+        this.usedCount = this.usedCount + 1;
     }
 
     public void revoke() {

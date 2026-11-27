@@ -78,20 +78,20 @@ class NewFeaturesServiceTest {
     }
 
     @Test
-    void managerCanRenameEmployeeAndRejectDuplicates() {
+    void managerCanRenameEmployeeAndAllowSameDisplayName() {
         var userRepo = mock(AppUserRepository.class);
         var inviteRepo = mock(EmployeeInviteRepository.class);
         var service = new UserAccountService(userRepo, inviteRepo, new BCryptPasswordEncoder());
 
         var user = new tw.roster.app.domain.AppUser("amy.lin", "舊名字", "hash", "EMPLOYEE", LocalDateTime.now());
         when(userRepo.findById(1L)).thenReturn(Optional.of(user));
-        when(userRepo.existsByDisplayName("新名字")).thenReturn(false);
-        when(userRepo.existsByDisplayName("重複名")).thenReturn(true);
         when(userRepo.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
         var renamed = service.renameUser(1L, "新名字");
         assertEquals("新名字", renamed.displayName());
-        assertThrows(IllegalArgumentException.class, () -> service.renameUser(1L, "重複名"));
+        var sameName = service.renameUser(1L, "重複名");
+        assertEquals("重複名", sameName.displayName());
+        assertThrows(IllegalArgumentException.class, () -> service.renameUser(1L, "   "));
     }
 
     @Test
@@ -302,5 +302,63 @@ class NewFeaturesServiceTest {
             assertNotNull(wb.getSheet("每日打卡與排班明細"));
             assertEquals(4.5, wb.getSheet("員工工時彙總對帳").getRow(1).getCell(5).getNumericCellValue(), 0.01);
         }
+    }
+
+    @Test
+    void sharedInviteAllowsSameDisplayNameAndEnforcesMaxUsesAndUniqueUsername() {
+        var userRepo = mock(AppUserRepository.class);
+        var inviteRepo = mock(EmployeeInviteRepository.class);
+        var userService = new UserAccountService(userRepo, inviteRepo, new BCryptPasswordEncoder());
+        var sharedInvite = new EmployeeInvite("OPEN-2026", "信義店開站共用碼", 1L, "EMPLOYEE", "admin",
+                LocalDateTime.now(), LocalDateTime.now().plusDays(7), 2);
+        when(inviteRepo.findByInviteCode("OPEN-2026")).thenReturn(Optional.of(sharedInvite));
+        when(inviteRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepo.existsByUsernameIgnoreCase("chen1")).thenReturn(false);
+        when(userRepo.existsByUsernameIgnoreCase("chen2")).thenReturn(false);
+
+        var preview = userService.previewInvite("OPEN-2026");
+        assertTrue(preview.shared());
+        assertEquals(2, preview.remainingUses());
+
+        var u1 = userService.registerWithInvite("OPEN-2026", "chen1", "secret123", "陳小明");
+        var u2 = userService.registerWithInvite("OPEN-2026", "chen2", "secret123", "陳小明");
+        assertEquals("陳小明", u1.getDisplayName());
+        assertEquals("陳小明", u2.getDisplayName());
+        assertEquals(2, sharedInvite.getUsedCount());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.registerWithInvite("OPEN-2026", "chen3", "secret123", "陳小明"));
+    }
+
+    @Test
+    void rosterNameAndRoleAdjustmentWorkAsExpected() {
+        var userRepo = mock(AppUserRepository.class);
+        var inviteRepo = mock(EmployeeInviteRepository.class);
+        var userService = new UserAccountService(userRepo, inviteRepo, new BCryptPasswordEncoder());
+
+        var mgr = new tw.roster.app.domain.AppUser("wang", "王小明", "hash", "MANAGER", 1L, LocalDateTime.now());
+        mgr.updateRosterName("王經理");
+        var hq = new tw.roster.app.domain.AppUser("chen", "陳大明", "hash", "ADMIN", null, LocalDateTime.now());
+        hq.updateRosterName("陳主管");
+        var emp = new tw.roster.app.domain.AppUser("lin", "林小美", "hash", "EMPLOYEE", 1L, LocalDateTime.now());
+
+        assertEquals("王經理", mgr.getEffectiveRosterName());
+        assertEquals("陳主管", hq.getEffectiveRosterName());
+        assertEquals("林小美", emp.getEffectiveRosterName());
+
+        when(userRepo.findAllByOrderByRoleDescDisplayNameAsc()).thenReturn(List.of(hq, mgr, emp));
+        var assignable = userService.listAssignableRosterNamesByBranch(1L);
+        assertTrue(assignable.contains("王經理"));
+        assertTrue(assignable.contains("陳主管"));
+        assertTrue(assignable.contains("林小美"));
+
+        when(userRepo.findById(3L)).thenReturn(Optional.of(emp));
+        when(userRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        var promoted = userService.updateUserRole(3L, "MANAGER", 1L, "admin");
+        assertEquals("MANAGER", promoted.role());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> userService.updateUserRole(3L, "EMPLOYEE", 1L, "lin"));
     }
 }

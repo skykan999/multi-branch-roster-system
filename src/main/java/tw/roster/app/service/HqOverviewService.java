@@ -65,7 +65,7 @@ public class HqOverviewService {
         Map<Long, List<String>> activeEmpsByBranch = userRepository.findAllByOrderByRoleDescDisplayNameAsc().stream()
                 .filter(u -> u.isActive() && "EMPLOYEE".equals(u.getRole()) && u.getBranchId() != null)
                 .collect(Collectors.groupingBy(AppUser::getBranchId,
-                        Collectors.mapping(AppUser::getDisplayName, Collectors.toList())));
+                        Collectors.mapping(AppUser::getEffectiveRosterName, Collectors.toList())));
 
         // Batch query 2: all availability records in [from, to] grouped by branchId
         Map<Long, Set<String>> reportedByBranch = availabilityDayRepository

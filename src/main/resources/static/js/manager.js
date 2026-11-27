@@ -566,7 +566,11 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
         if(!Array.isArray(invites)||!invites.length){body.innerHTML='<tr><td colspan="5" class="empty">尚無邀請紀錄</td></tr>';return}
         const statusLabel={ACTIVE:'有效',USED:'已使用',REVOKED:'已撤銷',EXPIRED:'已過期'};
         const statusClass={ACTIVE:'badge-ok',USED:'badge-muted',REVOKED:'badge-warn',EXPIRED:'badge-warn'};
-        body.innerHTML=invites.map(inv=>`<tr><td>${escapeHtml(inv.employeeName)} <span class="${inv.targetRole==='MANAGER'?'badge-ok':'badge-muted'}">${inv.targetRole==='MANAGER'?'經理':'員工'}</span></td><td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="code-pill">${escapeHtml(inv.inviteCode)}</span><a href="/register.html?code=${encodeURIComponent(inv.inviteCode)}" target="_blank" style="font-size:12px;color:var(--green)">註冊連結</a>${inv.status==='ACTIVE'?`<button type="button" class="secondary" style="height:28px;min-height:28px;padding:0 8px;font-size:12px" data-copy-invite="${escapeHtml(inv.inviteCode)}">複製連結</button>`:''}</td><td><span class="${statusClass[inv.status]||'badge-muted'}">${statusLabel[inv.status]||inv.status}</span>${inv.usedByUsername?'（'+escapeHtml(inv.usedByUsername)+'）':''}</td><td>${escapeHtml(inv.expiresAt.replace('T',' ').slice(0,16))}</td><td style="display:flex;gap:6px">${inv.status==='ACTIVE'?`<button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-revoke-invite="${inv.id}">撤銷</button>`:''}<button type="button" class="danger-btn" data-del-invite="${inv.id}">刪除</button></td></tr>`).join('');
+        body.innerHTML=invites.map(inv=>{
+          const isShared=(inv.maxUses||1)>1;
+          const usageBadge=isShared?`<span class="badge-ok">共用 ${inv.usedCount||0}/${inv.maxUses}</span>`:'';
+          return `<tr><td>${escapeHtml(inv.employeeName)} <span class="${inv.targetRole==='MANAGER'?'badge-ok':'badge-muted'}">${inv.targetRole==='MANAGER'?'經理':'員工'}</span> ${usageBadge}</td><td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="code-pill">${escapeHtml(inv.inviteCode)}</span><a href="/register.html?code=${encodeURIComponent(inv.inviteCode)}" target="_blank" style="font-size:12px;color:var(--green)">註冊連結</a>${inv.status==='ACTIVE'?`<button type="button" class="secondary" style="height:28px;min-height:28px;padding:0 8px;font-size:12px" data-copy-invite="${escapeHtml(inv.inviteCode)}">複製連結</button>`:''}</td><td><span class="${statusClass[inv.status]||'badge-muted'}">${statusLabel[inv.status]||inv.status}</span>${inv.usedByUsername?'（'+escapeHtml(inv.usedByUsername)+'）':''}</td><td>${escapeHtml(inv.expiresAt.replace('T',' ').slice(0,16))}</td><td style="display:flex;gap:6px">${inv.status==='ACTIVE'?`<button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-revoke-invite="${inv.id}">撤銷</button>`:''}<button type="button" class="danger-btn" data-del-invite="${inv.id}">刪除</button></td></tr>`;
+        }).join('');
       }catch(_){}
     }
     async function loadUsers(){
@@ -579,9 +583,14 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
         const isAdmin=managerMe?.role==='ADMIN';
         body.innerHTML=users.map(u=>{
           const canManage=u.role==='EMPLOYEE'||(isAdmin&&u.role==='MANAGER');
+          const isSelf=managerMe&&u.username===managerMe.username;
           const transferHtml=isAdmin&&u.role!=='ADMIN'&&branchList.length>1
             ?`<select class="user-branch-select" aria-label="所屬分店" style="height:34px;font-size:12px">${branchList.map(b=>`<option value="${b.id}" ${b.id===u.branchId?'selected':''}>${escapeHtml(b.name)}</option>`).join('')}</select><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-transfer-user="${u.id}">調店</button>`:'';
-          return `<tr data-uid="${u.id}"><td><input type="text" class="user-name-input" maxlength="100" value="${escapeHtml(u.displayName)}" aria-label="員工姓名" style="width:140px"></td><td>${escapeHtml(u.username)}${u.active?'':' <span class="badge-warn">已停用</span>'}</td><td><span class="${u.role==='ADMIN'||u.role==='MANAGER'?'badge-ok':'badge-muted'}">${roleLabel(u.role)}</span></td><td>${escapeHtml(u.createdAt.replace('T',' ').slice(0,16))}</td><td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-rename-user="${u.id}">儲存姓名</button>${transferHtml}${canManage?`<button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-toggle-active="${u.id}" data-next-active="${!u.active}">${u.active?'停用':'啟用'}</button><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-reset-pwd="${u.id}">重設密碼</button><button type="button" class="danger-btn" data-del-user="${u.id}" data-del-name="${escapeHtml(u.displayName)}">刪除帳號</button>`:''}</td></tr>`;
+          const roleHtml=isAdmin&&!isSelf
+            ?`<select class="user-role-select" aria-label="調整角色" style="height:34px;font-size:12px"><option value="EMPLOYEE" ${u.role==='EMPLOYEE'?'selected':''}>員工</option><option value="MANAGER" ${u.role==='MANAGER'?'selected':''}>經理</option><option value="ADMIN" ${u.role==='ADMIN'?'selected':''}>總部</option></select><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-role-user="${u.id}">改角色</button>`:'';
+          const rosterHtml=isAdmin
+            ?`<input type="text" class="user-roster-input" maxlength="100" value="${escapeHtml(u.rosterName||'')}" placeholder="班表稱謂(選填)" aria-label="班表稱謂" style="width:120px"><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-roster-user="${u.id}">存稱謂</button>`:(u.rosterName?` <span class="badge-ok">班表：${escapeHtml(u.rosterName)}</span>`:'');
+          return `<tr data-uid="${u.id}"><td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="text" class="user-name-input" maxlength="100" value="${escapeHtml(u.displayName)}" aria-label="員工姓名" style="width:115px">${rosterHtml}</td><td>${escapeHtml(u.username)}${u.active?'':' <span class="badge-warn">已停用</span>'}</td><td><span class="${u.role==='ADMIN'||u.role==='MANAGER'?'badge-ok':'badge-muted'}">${roleLabel(u.role)}</span></td><td>${escapeHtml(u.createdAt.replace('T',' ').slice(0,16))}</td><td style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-rename-user="${u.id}">儲存姓名</button>${roleHtml}${transferHtml}${canManage?`<button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-toggle-active="${u.id}" data-next-active="${!u.active}">${u.active?'停用':'啟用'}</button><button type="button" class="secondary" style="height:34px;min-height:34px;padding:0 10px;font-size:13px" data-reset-pwd="${u.id}">重設密碼</button><button type="button" class="danger-btn" data-del-user="${u.id}" data-del-name="${escapeHtml(u.displayName)}">刪除帳號</button>`:''}</td></tr>`;
         }).join('');
       }catch(_){}
     }
@@ -590,6 +599,7 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
       try{
         const payload={
           displayName:$('newUserDisplayName').value.trim(),
+          rosterName:$('newUserRosterName')?$('newUserRosterName').value.trim():'',
           username:$('newUserUsername').value.trim(),
           password:$('newUserPassword').value,
           role:$('newUserRole').value
@@ -597,9 +607,10 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
         const res=await fetch(withBranch('/api/manager/users'),{method:'POST',headers:csrfHeaders({'Content-Type':'application/json'}),body:JSON.stringify(payload)});
         if(!res.ok){const b=await res.json().catch(()=>({}));throw new Error(b.message||'建立帳號失敗')}
         const created=await res.json();
-        $('newUserDisplayName').value='';$('newUserUsername').value='';$('newUserPassword').value='';
+        $('newUserDisplayName').value='';if($('newUserRosterName'))$('newUserRosterName').value='';$('newUserUsername').value='';$('newUserPassword').value='';
         const roleLabel=created.role==='ADMIN'?'總部管理員':(created.role==='MANAGER'?'分店經理':'員工');
-        if(status)status.textContent=`已建立${roleLabel}帳號：${created.displayName}（登入帳號：${created.username}）`;
+        const rosterTip=created.rosterName?`（班表顯示：${created.rosterName}）`:'';
+        if(status)status.textContent=`已建立${roleLabel}帳號：${created.displayName}${rosterTip}（登入帳號：${created.username}）`;
         await loadUsers();
       }catch(err){if(status){status.className='rules-status error';status.textContent=err.message}}
     }
@@ -607,11 +618,13 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
       const status=$('inviteStatus');if(status){status.className='rules-status';status.textContent='產生邀請碼中…'}
       try{
         const targetRole=($('inviteTargetRole')&&$('inviteRoleWrap')&&!$('inviteRoleWrap').hidden)?$('inviteTargetRole').value:'EMPLOYEE';
-        const res=await fetch(withBranch('/api/manager/invites'),{method:'POST',headers:csrfHeaders({'Content-Type':'application/json'}),body:JSON.stringify({employeeName:$('inviteEmployeeName').value.trim(),validDays:Number($('inviteValidDays').value)||7,targetRole})});
+        const maxUses=Math.max(1,Math.min(500,Number($('inviteMaxUses')?.value)||1));
+        const res=await fetch(withBranch('/api/manager/invites'),{method:'POST',headers:csrfHeaders({'Content-Type':'application/json'}),body:JSON.stringify({employeeName:$('inviteEmployeeName').value.trim(),validDays:Number($('inviteValidDays').value)||7,targetRole,maxUses})});
         if(!res.ok){const b=await res.json().catch(()=>({}));throw new Error(b.message||'產生邀請碼失敗')}
         const created=await res.json();
-        $('inviteEmployeeName').value='';
-        if(status)status.textContent=`已為 ${created.employeeName}（${created.targetRole==='MANAGER'?'分店經理':'員工'}）產生邀請碼：${created.inviteCode}`;
+        $('inviteEmployeeName').value='';if($('inviteMaxUses'))$('inviteMaxUses').value='1';
+        const useLabel=created.maxUses>1?`（共用 ${created.maxUses} 次）`:'';
+        if(status)status.textContent=`已為 ${created.employeeName}（${created.targetRole==='MANAGER'?'分店經理':'員工'}）${useLabel}產生邀請碼：${created.inviteCode}`;
         await loadInvites();
       }catch(err){if(status){status.className='rules-status error';status.textContent=err.message}}
     }
@@ -822,6 +835,32 @@ function csrfHeaders(extra){const m=(typeof document!=='undefined'&&document.coo
           const updated=await res.json();
           if(status)status.textContent=`已將帳號 ${updated.username} 的姓名修改為「${updated.displayName}」（歷史回報與班表已同步）`;
           await Promise.all([loadUsers(),loadInvites(),load()]);
+          return;
+        }
+        const rosterId=e.target&&e.target.getAttribute&&e.target.getAttribute('data-roster-user');
+        if(rosterId){
+          const row=e.target.closest&&e.target.closest('tr');
+          const input=row&&row.querySelector&&row.querySelector('.user-roster-input');
+          const newRoster=input?input.value.trim():'';
+          const status=$('userStatus');if(status){status.className='rules-status';status.textContent='更新班表稱謂中…'}
+          const res=await fetch(`/api/manager/users/${encodeURIComponent(rosterId)}/roster-name`,{method:'PUT',headers:csrfHeaders({'Content-Type':'application/json'}),body:JSON.stringify({rosterName:newRoster})});
+          if(!res.ok){const b=await res.json().catch(()=>({}));if(status){status.className='rules-status error';status.textContent=b.message||'更新稱謂失敗'}return}
+          const updated=await res.json();
+          if(status)status.textContent=updated.rosterName?`已設定 ${updated.displayName} 的班表顯示名稱為「${updated.rosterName}」`:`已清除 ${updated.displayName} 的班表稱謂（恢復顯示本名）`;
+          await Promise.all([loadUsers(),load()]);
+          return;
+        }
+        const roleId=e.target&&e.target.getAttribute&&e.target.getAttribute('data-role-user');
+        if(roleId){
+          const row=e.target.closest&&e.target.closest('tr');
+          const sel=row&&row.querySelector&&row.querySelector('.user-role-select');
+          const targetRole=sel?sel.value:'EMPLOYEE';
+          const status=$('userStatus');if(status){status.className='rules-status';status.textContent='調整角色中…'}
+          const res=await fetch(withBranch(`/api/manager/users/${encodeURIComponent(roleId)}/role`),{method:'PUT',headers:csrfHeaders({'Content-Type':'application/json'}),body:JSON.stringify({role:targetRole,branchId:currentBranchId})});
+          if(!res.ok){const b=await res.json().catch(()=>({}));if(status){status.className='rules-status error';status.textContent=b.message||'調整角色失敗'}return}
+          if(status)status.textContent='已完成角色調整';
+          await Promise.all([loadUsers(),loadMissingReporters()]);
+          if(managerMe?.role==='ADMIN')loadHqOverview();
           return;
         }
         const resetId=e.target&&e.target.getAttribute&&e.target.getAttribute('data-reset-pwd');

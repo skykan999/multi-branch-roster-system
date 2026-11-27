@@ -19,8 +19,11 @@ public class AppUser {
     @Column(name = "username", nullable = false, unique = true, length = 80)
     private String username;
 
-    @Column(name = "display_name", nullable = false, unique = true, length = 100)
+    @Column(name = "display_name", nullable = false, length = 100)
     private String displayName;
+
+    @Column(name = "roster_name", length = 100)
+    private String rosterName;
 
     @Column(name = "password_hash", nullable = false, length = 120)
     private String passwordHash;
@@ -58,6 +61,10 @@ public class AppUser {
     public Long getId() { return id; }
     public String getUsername() { return username; }
     public String getDisplayName() { return displayName; }
+    public String getRosterName() { return rosterName; }
+    public String getEffectiveRosterName() {
+        return (rosterName != null && !rosterName.isBlank()) ? rosterName.trim() : displayName;
+    }
     public String getPasswordHash() { return passwordHash; }
     public String getRole() { return role; }
     public Long getBranchId() { return branchId; }
@@ -74,6 +81,14 @@ public class AppUser {
 
     public void updateDisplayName(String displayName) {
         this.displayName = displayName;
+    }
+
+    public void updateRosterName(String rosterName) {
+        this.rosterName = (rosterName == null || rosterName.isBlank()) ? null : rosterName.trim();
+    }
+
+    public void updateRole(String role) {
+        this.role = role;
     }
 
     public void updateBranchId(Long branchId) {

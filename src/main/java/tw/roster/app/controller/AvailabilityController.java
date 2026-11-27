@@ -62,7 +62,7 @@ public class AvailabilityController {
         boolean isPrivileged = "ADMIN".equals(user.getRole()) || "MANAGER".equals(user.getRole());
         String effectiveName = isPrivileged && request.employeeName() != null && !request.employeeName().isBlank()
                 ? request.employeeName().trim()
-                : user.getDisplayName();
+                : user.getEffectiveRosterName();
         Long branchId = user.getBranchId() != null ? user.getBranchId() : branchService.defaultBranchId();
         AvailabilityDtos.SubmissionRequest boundRequest = new AvailabilityDtos.SubmissionRequest(
                 effectiveName, request.days());
@@ -76,13 +76,13 @@ public class AvailabilityController {
             Authentication authentication) {
         validateRange(from, to);
         AppUser user = requireUser(authentication);
-        return service.findForEmployeeBetween(user.getDisplayName(), from, to);
+        return service.findForEmployeeBetween(user.getEffectiveRosterName(), from, to);
     }
 
     @GetMapping("/availability/mine/latest")
     public AvailabilityService.LatestSubmission myLatestSubmission(Authentication authentication) {
         AppUser user = requireUser(authentication);
-        return service.findLatestSubmissionForEmployee(user.getDisplayName());
+        return service.findLatestSubmissionForEmployee(user.getEffectiveRosterName());
     }
 
     @GetMapping("/schedule/mine")
@@ -92,7 +92,7 @@ public class AvailabilityController {
             Authentication authentication) {
         validateRange(from, to);
         AppUser user = requireUser(authentication);
-        return publishedScheduleService.findEmployeePublishedShifts(user.getDisplayName(), from, to);
+        return publishedScheduleService.findEmployeePublishedShifts(user.getEffectiveRosterName(), from, to);
     }
 
     @GetMapping("/shift-requests/mine")
@@ -110,13 +110,13 @@ public class AvailabilityController {
         Long branchId = user.getBranchId() != null ? user.getBranchId() : branchService.defaultBranchId();
         LocalDate shiftDate = LocalDate.parse(request.shiftDate());
         ShiftChangeRequestService.RequestItem item = shiftChangeRequestService.submit(
-                branchId, user.getUsername(), user.getDisplayName(),
+                branchId, user.getUsername(), user.getEffectiveRosterName(),
                 shiftDate, request.shiftLabel(), request.jobRole(),
                 request.requestType(), request.targetEmployeeName(), request.reason());
         String typeLabel = "SWAP".equals(item.requestType())
                 ? "換班（代班：" + item.targetEmployeeName() + "）" : "臨時請假";
         lineNotifyService.pushToBranchSilently(branchId,
-                "【請假／換班申請通知】\n申請人：" + user.getDisplayName()
+                "【請假／換班申請通知】\n申請人：" + user.getEffectiveRosterName()
                         + "\n班次：" + item.shiftDate() + " " + item.shiftLabel() + "（" + item.jobRole() + "）"
                         + "\n類型：" + typeLabel + "\n原因：" + item.reason());
         return item;
@@ -134,7 +134,7 @@ public class AvailabilityController {
                                                     Authentication authentication) {
         AppUser user = requireUser(authentication);
         Long branchId = user.getBranchId() != null ? user.getBranchId() : branchService.defaultBranchId();
-        return attendanceService.clockIn(branchId, user.getUsername(), user.getDisplayName(),
+        return attendanceService.clockIn(branchId, user.getUsername(), user.getEffectiveRosterName(),
                 request == null ? null : request.note());
     }
 

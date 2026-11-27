@@ -56,7 +56,7 @@ public class AuthController {
 
     private MeResponse toMe(AppUser user) {
         String branchName = branchService.findNameById(user.getBranchId());
-        return new MeResponse(true, user.getUsername(), user.getDisplayName(), user.getRole(),
+        return new MeResponse(true, user.getUsername(), user.getEffectiveRosterName(), user.getRole(),
                 user.getBranchId(), branchName);
     }
 
@@ -119,7 +119,7 @@ public class AuthController {
                                HttpServletRequest httpRequest,
                                HttpServletResponse httpResponse) {
         AppUser user = userAccountService.registerWithInvite(
-                request.inviteCode(), request.username(), request.password());
+                request.inviteCode(), request.username(), request.password(), request.displayName());
         Authentication auth = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(user.getUsername(), request.password()));
         SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -131,7 +131,7 @@ public class AuthController {
 
     public record LoginRequest(String username, String password) { }
 
-    public record RegisterRequest(String inviteCode, String username, String password) { }
+    public record RegisterRequest(String inviteCode, String username, String password, String displayName) { }
 
     public record ChangePasswordRequest(String currentPassword, String newPassword) { }
 
