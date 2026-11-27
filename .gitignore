@@ -5,3 +5,8 @@ target/
 *.iml
 
 backups/
+.backup-*/
+*.zip
+*.docx
+.DS_Store
+Thumbs.db

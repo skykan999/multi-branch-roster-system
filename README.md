@@ -1,51 +1,66 @@
-# 排班回報 0.0.1
+# 排班回報系統 0.0.2（多店連鎖餐飲排班與管理平台）
 
-本機原型：員工共用填報頁、經理登入查詢、優先員工標記、自動排班草案，以及兩種 Excel `.xlsx` 匯出。應用程式與 MySQL 都由 Docker Compose 管理；資料放在名為 `mysql-data` 的 Docker volume。員工刪除某個尚未送出的日期時，其他日期已輸入的狀態和時段會保留。
+針對多店連鎖餐飲業（現階段支援 7 家以上分店）打造之「員工可排班時間回報、自動排班與多店管理系統」。採用 **單一系統多店租戶架構（Single-System Multi-Tenant Architecture）**，一套服務即可讓總部管理員（`ADMIN`）、分店經理（`MANAGER`）與分店員工（`EMPLOYEE`）依權限隔離使用，並支援跨店人力支援調度與防撞班檢核。
 
-員工可逐日設定職位（外場／內場／內外場）、可上早班／晚班（含打烊）時段，以及早班／晚班無法上班。選擇「內外場」表示兩種職務都能排，排班草案會先處理固定職務可用人力較少的班位，再安排彈性人力。經理可列出某區間填報的員工並標記整位員工為優先；標記保存在資料庫，直到經理取消。
+## 核心技術棧
 
-經理頁保留「下載 Excel（.xlsx）」匯出原始可排時段；另可自動產生排班草案並下載獨立的 Excel，缺額會標示，打烊班在有合適人力時可額外安排。勾選或取消優先員工後會自動更新草案，可輸入優先等級（數字越小越優先）。優先員工可選「依回報職務」、「優先內場」或「優先外場」；只有回報內外場的員工能切換兩種職務。每個班位需求是硬上限，排班會先依優先等級由高到低占用名額，再由一般員工補剩餘名額；員工有填寫的時段會優先保留，包含跨午夜的 00:00。平日早班需求為 11:00–15:00 的 2 個班位，晚班基本時段為 17:00–21:00、17:30–21:00、18:00–22:00（另可接受 18:00–00:00），打烊班為 20:00–00:00 或 21:00–00:00。假日早班為 11:00–15:00 的 2 個班位、11:30–15:00 及 12:00–16:00 各 1 個；假日晚班內外場各有 4 個基本班位，外場總需求採 4 個基本班位加 1 個打烊班。未回報日期使用優先員工在此區間最近回報的職位，整個區間都沒有職位資料的員工不會推定職位。全天休、早班休及晚班休均保留，產生草案不會修改原始回報。同一員工可在同一天的早班與晚班分別排內場或外場，同班別不能跨排內外場，時段不能重疊；多段時段會在畫面及 Excel 中合併顯示。
+| 分類 | 技術 / 套件 | 說明 |
+| :--- | :--- | :--- |
+| **後端語言與框架** | Java 21 LTS、Spring Boot 3.5 | Spring Web MVC、Spring Data JPA、Spring Security、Bean Validation |
+| **資料庫與遷移** | MySQL 8.4、Flyway (`V1`～`V13`) | 增量資料庫遷移腳本管理，確保多環境 Schema 一致 |
+| **安全認證與防護** | Spring Security + BCrypt | Session 驗證、三層角色隔離、Double Submit Cookie CSRF 防護、登入限流、Service 層防 IDOR 越權 |
+| **報表與第三方整合** | Apache POI 6.0、Java `HttpClient` + Jackson | 多格式 Excel 報表匯出、LINE Messaging API / Webhook 群組推播、台灣國定假日開放資料匯入 |
+| **前端介面** | HTML5 / CSS3 / Vanilla JS | 原生免建置、Fetch API、RWD 與深淺色模式 |
+| **容器化與測試** | Docker Compose、JUnit 5 / Mockito、Node.js `vm` | 38 項後端測試 + 5 項前端測試 |
 
-原始回報 Excel 第一張「班表檢視」採日期橫向、員工縱向的月曆矩陣，分早班／晚班區塊並以淡黃色標示週末；第二張「填報明細」保留逐日、多時段的完整回報和無法上班紀錄。自動排班 Excel 則依參考版面分成「內場」「外場」矩陣工作表，另有「人力缺額」工作表，可在 Excel 編輯員工欄做最後調整。
+## 系統亮點
 
-要重新產生一組隨機測試回報，可在 PowerShell 執行 `.\scripts\seed-demo-data.ps1`；預設建立 20 位示範員工於 2026/11/1–11/15 的隨機可排時段與休假。產生後在經理頁選同一日期區間，按「列出員工」及「自動產生班表」。
+- **自動排班引擎（`RosterScheduleService`）**：依各分店自訂班位需求與國定假日／店休日設定，先安排優先員工，再依「最少候選班位優先 ＋ 工時平衡」指派一般員工，並支援跨午夜（`00:00`）時段計算。
+- **跨店支援與防撞班檢核（`PublishedScheduleService`）**：儲存草案或正式發布時自動比對其他分店班表，攔截同員工同日重疊時段；並於 `schedule_audit_log` 留下異動稽核紀錄。
+- **效能與例外處理**：Repository 全面採用 `@EntityGraph` 消除 ORM N+1 查詢；`HqOverviewService` 改採批次 SQL 避免多店迴圈查詢瓶頸；`ApiExceptionHandler` 統一回傳 RESTful JSON 錯誤格式（HTTP 400 / 409）。
+- **專業 Excel 匯出**：正式班表、直式 A4 每日管理檢查總表、會計工時對帳報表（彙總＋每日明細雙工作表）。
 
-## 程式碼資料夾
+## 專案結構
 
 ```text
 src/main/java/tw/roster/app/
-├── config/       安全與 Spring 設定
-├── controller/   員工提交、經理查詢／下載的 HTTP 入口
-├── domain/       排班日期、時段與狀態等資料模型
-├── dto/          網頁與 API 使用的請求／回應格式
-├── export/       Excel 活頁簿產生器
-├── repository/   MySQL 資料存取
-└── service/      排班資料儲存與查詢規則
+├── config/       Spring Security（CSRF / BCrypt / 角色權限）與初始化設定
+├── controller/   REST API 入口（Auth / Availability / Manager / Operations / Webhook）與統一例外處理
+├── domain/       JPA 實體模型（分店、帳號、排班、班表、稽核紀錄、請假換班、特殊日期、打卡）
+├── dto/          請求／回應資料傳輸物件
+├── export/       Apache POI Excel 報表產生器
+├── repository/   Spring Data JPA Repository（搭配 @EntityGraph 預載關聯）
+└── service/      核心排班演算法、防撞班、跨店權限檢核、LINE 推播、登入限流等業務邏輯
 
 src/main/resources/
-├── db/migration/ Flyway SQL 資料表版本
-└── static/       員工填報頁與經理管理頁
+├── db/migration/ Flyway SQL 遷移腳本（V1～V13）
+└── static/       登入、註冊、員工填報頁與分店經理管理頁
 ```
 
-## 啟動
+## 快速啟動（Docker Compose）
 
-1. 啟動 Docker Desktop，等待 Docker Engine 就緒。
-2. 在此資料夾複製 `.env.example` 為 `.env`，並修改三組密碼。`.env` 不要提交或分享。
-3. 在此資料夾執行：
-
+1. 啟動 Docker Desktop。
+2. 複製 `.env.example` 為 `.env`，並設定資料庫密碼與管理員帳密（`.env` 已列入 `.gitignore`，請勿提交至版控）。
+3. 在本目錄執行：
    ```powershell
    docker compose up --build
    ```
+4. 服務啟動後：
+   - 員工填報頁：<http://localhost:8081/>
+   - 管理後台：<http://localhost:8081/manager.html>
+   - 容器內 MySQL 對應本機 `127.0.0.1:3308`（時區設定為 `Asia/Taipei`）。
 
-4. 員工填報頁：<http://localhost:8080/>
-5. 經理管理頁：<http://localhost:8080/manager.html>。瀏覽器會要求輸入 `.env` 設定的經理帳密。
+## 自動化測試
 
-目前電腦若已安裝另一個 MySQL，容器版使用本機 `3307` 連接埠（容器內仍為 `3306`），兩套資料庫可並存。Spring Boot 容器透過 Compose 服務名稱 `mysql:3306` 連線，不連到 Windows 上既有的 MySQL。
-
-## 本機網路測試
-
-同一個 Wi-Fi 的其他裝置可用這台電腦的區域網路 IP 加上 `:8080` 開啟員工頁。此版本尚未加入員工登入，適合在可信任的本機環境驗證流程；先不要直接轉發到公開網際網路。
-
-## 資料與清除
-
-MySQL 結構由 `src/main/resources/db/migration` 的 Flyway migration 建立。停掉容器可執行 `docker compose down`，資料 volume 會保留。不要使用 `docker compose down -v`，除非確定要刪除這個測試資料庫。
+- **後端測試（JUnit 5 + Mockito，共 38 項）**：
+  ```powershell
+  mvn test
+  ```
+- **前端邏輯測試（Node.js `vm`，共 5 項）**：
+  ```powershell
+  node scripts/test-date-text.cjs
+  node scripts/test-role-checkboxes.cjs
+  node scripts/test-bulk-times.cjs
+  node scripts/test-manager-matrix.cjs
+  node scripts/test-schedule-matrix.cjs
+  ```
